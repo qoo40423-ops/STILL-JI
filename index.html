@@ -623,13 +623,13 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 <div class="sj-home-promo" id="homeDouble11Card" hidden>
                   
                   <div class="sj-promo-content">
-                    <span class="sj-promo-eyebrow">2026 DOUBLE 12 · 宅配限定</span>
-                    <h2>雙 12 蛋黃酥限時優惠</h2>
+                    <span class="sj-promo-eyebrow">2027 LUNAR NEW YEAR · 宅配限定</span>
+                    <h2>春節早鳥蛋黃酥限時優惠</h2>
                     <p>6 入蛋黃酥優惠組合</p>
                     <p>4 盒組 <strong>NT$1,250</strong></p>
                     <p>10 盒組 <strong>NT$2,900</strong></p>
                     <p>15 盒組 <strong>NT$4,300</strong></p>
-                    <p class="sj-promo-small">活動期間為 12/3 12:00 至 12/12 23:59，須於 12/12 23:59 前完成訂購及匯款。</p>
+                    <p class="sj-promo-small">活動期間為 1/5 至 1/19，須於 1/19 23:59 前完成訂購及匯款。</p>
                     <button type="button" class="sj-promo-order" onclick="showOrderChoices()">查看優惠並前往訂購 →</button>
                   </div>
                 </div>
@@ -1541,7 +1541,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             }).formatToParts(new Date());
             const d = Object.fromEntries(parts.map(x => [x.type, x.value]));
             const day = Number(d.year + d.month + d.day);
-            return Date.now() >= Date.parse('2026-12-03T12:00:00+08:00') && Date.now() < Date.parse('2026-12-13T00:00:00+08:00');
+            return Date.now() >= Date.parse('2027-01-05T00:00:00+08:00') && Date.now() < Date.parse('2027-01-20T00:00:00+08:00');
         }
 
         function getCartDetails() {
@@ -1590,7 +1590,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                         let qty = parseInt(qtyInput.value);
                         if (isNaN(qty) || qty < 1) { qty = 1; }
 
-                        // 雙12 4盒、10盒及15盒優惠不限組數，其他商品另行計費。
+                        // 春節早鳥4盒、10盒及15盒優惠不限組數，其他商品另行計費。
                         const promoEligible=isDouble11TW();
                         const price=promoEligible && cb.id==='check_1'?1250:
                             promoEligible && cb.id==='check_2'?2900:
@@ -1622,10 +1622,10 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 let shippingFee = 0;
                 if (productList.length > 0 && !regularFreeShipping) {
                     if (totalRegularBoxes > 0) {
-                        shippingFee = hasCheck1 ? 210 : totalRegularBoxes <= 2 ? 170 : 210;
+                        // 6入4盒組合搭配12/15入合計1～3盒：整筆蛋黃酥基本運費210元；超過3盒則按12/15入原級距獨立計算。
+                        shippingFee = hasCheck1 && totalRegularBoxes <= 3 ? 210 : totalRegularBoxes <= 2 ? 170 : 210;
                         if (isRemoteAddress()) shippingFee += Math.ceil(totalRegularBoxes / 10) * 10;
                     }
-                    // 6入舊組合的運費／偏遠優惠須人工核對；TEST 送單會阻擋。
                 }
                 eggShippingComputed = shippingFee;
                 document.getElementById('summaryShippingFee').innerText = shippingFee.toLocaleString();
@@ -2162,7 +2162,7 @@ function closeBrandStory() {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const d=Object.fromEntries(parts.map(x=>[x.type,x.value]));
   const day=Number(d.year+d.month+d.day);
-  const active=Date.now() >= Date.parse('2026-12-03T12:00:00+08:00') && Date.now() < Date.parse('2026-12-13T00:00:00+08:00');
+  const active=Date.now() >= Date.parse('2027-01-05T00:00:00+08:00') && Date.now() < Date.parse('2027-01-20T00:00:00+08:00');
   document.querySelectorAll('.sj-promo-price').forEach(el=>{el.textContent=active?el.dataset.promo:el.dataset.normal});
 })();
 </script>
@@ -2170,7 +2170,7 @@ function closeBrandStory() {
 (function(){
  const d=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
  const date=[d.find(x=>x.type==='year').value,d.find(x=>x.type==='month').value,d.find(x=>x.type==='day').value].join('-');
- const active=Date.now() >= Date.parse('2026-12-03T12:00:00+08:00') && Date.now() < Date.parse('2026-12-13T00:00:00+08:00');
+ const active=Date.now() >= Date.parse('2027-01-05T00:00:00+08:00') && Date.now() < Date.parse('2027-01-20T00:00:00+08:00');
  const promo=document.getElementById('homeDouble11Card'),awards=document.getElementById('homeAwardsCard');
  if(promo&&awards){promo.hidden=!active;awards.hidden=active;}
 })();
@@ -2181,7 +2181,7 @@ function closeBrandStory() {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const date=Object.fromEntries(parts.map(x=>[x.type,x.value]));
   const day=Number(date.year+date.month+date.day);
-  const active=Date.now() >= Date.parse('2026-12-03T12:00:00+08:00') && Date.now() < Date.parse('2026-12-13T00:00:00+08:00');
+  const active=Date.now() >= Date.parse('2027-01-05T00:00:00+08:00') && Date.now() < Date.parse('2027-01-20T00:00:00+08:00');
   if(!active)return;
   const fmt=n=>'NT$ '+n.toLocaleString('en-US');
   document.querySelectorAll('.sj-promo-price[data-original][data-offer]').forEach(el=>{
@@ -2190,7 +2190,7 @@ function closeBrandStory() {
     el.textContent='';
     el.style.display='inline-flex';el.style.flexWrap='wrap';el.style.alignItems='center';el.style.gap='5px 9px';
     const old=document.createElement('del');old.textContent='原價 '+fmt(original);old.style.cssText='color:#887c70;font-weight:400;font-size:0.88em';
-    const now=document.createElement('strong');now.textContent='雙12 '+fmt(offer)+'（'+el.dataset.freight+'）';now.style.cssText='color:#9c293a;font-weight:800';
+    const now=document.createElement('strong');now.textContent='春節早鳥 '+fmt(offer)+'（'+el.dataset.freight+'）';now.style.cssText='color:#9c293a;font-weight:800';
     const save=document.createElement('span');save.textContent='現省 '+fmt(original-offer);save.style.cssText='background:#fff0eb;color:#9c293a;border-radius:999px;padding:2px 8px;font-size:0.85em;font-weight:700';
     el.append(old,now,save);
   });
