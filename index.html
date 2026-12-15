@@ -1519,8 +1519,8 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 Math.max(0,Number(document.getElementById('qty_1')?.value)||0)===1 &&
                 !document.getElementById('check_2')?.checked && !document.getElementById('check_3')?.checked;
             if (hasSixFour && ((pastry>=1&&pastry<=2&&pineapple===0)||(pineapple>=1&&pineapple<=3&&pastry===0))) {
-                return {fee:210+remoteFee,valid:true,parcels:1,
-                    description:`6入4盒組合與一般糕點合併裝箱：基本運費 NT$210＋偏遠費 NT${remoteFee}`};
+                return {fee:60+remoteFee,valid:true,parcels:1,combinedWithEgg:true,
+                    description:`6入4盒組合已含基本運費 NT$150；合併裝箱總運費 NT$210，另補 NT$60＋偏遠費 NT${remoteFee}`};
             }
             let rate;
             if (pineapple && pastry) {
