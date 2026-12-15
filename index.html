@@ -732,7 +732,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
               <tr><td>僅土鳳梨酥，超過 10 盒</td><td>每件最多 10 盒；依件數及剩餘盒數累計運費</td></tr>
               <tr><td>老婆餅／太陽餅＋土鳳梨酥混裝<br><span class="sj-rules-note">總計最多 10 盒，其中老婆餅＋太陽餅最多 8 盒</span></td><td><strong>NT$210／件</strong></td></tr>
             </tbody></table>
-            <p class="sj-rules-note">一般糕點每件寄送宜蘭、花蓮、台東另加 NT$10。如有特殊大量訂購需求，歡迎先洽官方 LINE 客服。</p>
+            <p class="sj-rules-note">一般糕點每件寄送宜蘭、花蓮、台東另加 NT$10。如有特殊大量訂購需求，歡迎先洽店家客服。</p>
           </div></details>
           <details class="sj-rules-card sj-rules-accordion">
             <summary>03｜配送地區 <span aria-hidden="true" class="sj-rule-plus">＋</span></summary><div class="sj-rule-body">
@@ -953,7 +953,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                         <label class="flex items-center justify-between gap-2 p-3 bg-white rounded-xl border border-gray-200"><span class="text-sm">太陽餅｜12 入禮盒 <strong class="text-amber-800">NT$400</strong></span><span class="flex items-center gap-1"><input type="number" id="extra_sun" min="0" step="1" value="0" oninput="calculateCart()" class="w-16 border rounded-md p-1 text-center" aria-label="太陽餅12入禮盒盒數">盒</span></label>
                         <label class="flex items-center justify-between gap-2 p-3 bg-white rounded-xl border border-gray-200"><span class="text-sm">土鳳梨酥｜12 入禮盒 <strong class="text-amber-800">NT$460</strong></span><span class="flex items-center gap-1"><input type="number" id="extra_pineapple" min="0" step="1" value="0" oninput="calculateCart()" class="w-16 border rounded-md p-1 text-center" aria-label="土鳳梨酥12入禮盒盒數">盒</span></label>
                     </div>
-                    <p id="extraShippingNotice" class="hidden text-sm font-bold text-red-700" role="status">部分商品組合的配送費用需要由專人協助確認，請聯繫官方 LINE 客服。</p>
+                    <p id="extraShippingNotice" class="hidden text-sm font-bold text-red-700" role="status">部分商品組合的配送費用需要由專人協助確認，請聯繫店家客服。</p>
                 </section>
 
                 <!-- 加購不織布提袋專區 -->
@@ -1035,7 +1035,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 <span class="text-gray-300" aria-hidden="true">·</span>
                 <button type="button" onclick="startNewOrder()" class="text-gray-600 underline underline-offset-4">返回訂購</button>
             </div>
-            <p class="text-xs text-gray-500">如需協助，<a href="https://lin.ee/ifHbhYi" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">聯繫官方 LINE 客服</a></p>
+            <p class="text-xs text-gray-500">如需協助，<a href="https://lin.ee/ifHbhYi" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">聯繫店家客服</a></p>
         </div>
 
         <!-- 成功頁面 (宅配) -->
@@ -1063,7 +1063,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 <div class="pt-2 border-t border-amber-200 space-y-1">
                     <p class="font-bold text-amber-900">付款提醒</p>
                     <ul class="list-disc pl-5 space-y-2 leading-relaxed">
-                      <li>請依上方訂單金額及匯款資訊付款。匯款完成後，請主動聯繫紀家烘焙坊官方 LINE 客服，提供訂單編號及匯款帳號末五碼，以利人工核帳。</li>
+                      <li>請依上方訂單金額及匯款資訊付款。匯款完成後，請主動聯繫紀家烘焙坊店家客服，提供訂單編號及匯款帳號末五碼，以利人工核帳。</li>
                       <li>我們核對入帳後將由客服協助確認宅配資料。請妥善保存訂單編號，並透過官網訂單查詢或聯繫客服確認進度。</li>
                     </ul>
                 </div>
@@ -1075,8 +1075,8 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 <input id="sjTransferLast5" type="text" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" autocomplete="off" placeholder="請輸入 5 位數字" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,5)">
                 <label for="sjTransferDate" class="block text-sm font-bold text-gray-700">匯款日期 *</label>
                 <input id="sjTransferDate" type="date" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base">
-                <div class="rounded-lg bg-white/75 px-3 py-2 text-xs leading-relaxed text-gray-700">匯款後再提交。系統將記錄匯款資訊並開啟官方 LINE；請貼上通知並傳送，款項仍以人工核帳為準。</div>
-                <button id="sjTransferSubmitBtn" type="button" onclick="sjNotifyTransferViaLine()" class="block w-full rounded-xl bg-emerald-700 py-3 font-bold text-white hover:bg-emerald-800 disabled:opacity-60">確認提交並前往 LINE</button>
+                <div class="rounded-lg bg-white/75 px-3 py-2 text-xs leading-relaxed text-gray-700">匯款後再提交。系統會記錄匯款資訊；提交成功後由店家人工核帳，並不代表款項已確認入帳。</div>
+                <button id="sjTransferSubmitBtn" type="button" onclick="sjSubmitTransferReport()" class="block w-full rounded-xl bg-emerald-700 py-3 font-bold text-white hover:bg-emerald-800 disabled:opacity-60">確認提交匯款回報</button>
                 <p id="sjTransferStatus" role="status" aria-live="polite" class="text-sm text-emerald-900"></p>
             </div>
             <div class="flex items-center justify-center gap-3 pt-1 text-sm">
@@ -1122,7 +1122,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
         }
 
         function showOrderChoices() {
-            // 提早登入，避免填完訂單才跳 LINE 授權而遺失表單。
+            // 不需要第三方登入，直接進入訂購流程。
             document.getElementById('landingPage').classList.add('hidden');
             document.getElementById('siteHeader').classList.add('hidden');
             document.getElementById('orderChoicePage').classList.remove('hidden');
@@ -1167,10 +1167,10 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             if (typeof calculateCart === 'function') calculateCart();
         }
 
-        // 第二十版 TEST 專用：請填入「TEST Apps Script」部署後的 /exec 網址。
-        // 不可填正式版網址；留空時禁止送出，避免誤送正式訂單。
-        const TEST_GAS_URL = "https://script.google.com/macros/s/AKfycbwRTaXn0MMg7gJUBnvQkR8bFVadHoRiPik0fJAcxWY_tI_0vG3S0vpddPZovh_QmjNCLQ/exec"; // 上線前請填入新 TEST 整合版部署網址；禁止沿用舊版
-        const GAS_URL = TEST_GAS_URL;
+        // 正式環境候選版：部署新的 PROD Apps Script 後，將 /exec 網址填入此處。
+// 留空時會安全停止送單，避免誤寫入 TEST 或錯誤專案。
+        const STILL_JI_GAS_URL = '';
+        const GAS_URL = STILL_JI_GAS_URL;
         
         const disabledDates = [
              "2026-09-30", 
@@ -1774,8 +1774,8 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 alert('❌ 目前僅提供台灣本島宅配，澎湖、金門、連江（馬祖）暫不配送！');
                 return;
             }
-            if (!TEST_GAS_URL || !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(TEST_GAS_URL)) {
-                alert('訂購服務暫時無法使用，請聯繫官方 LINE 客服。');
+            if (!GAS_URL || !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(GAS_URL)) {
+                alert('訂購服務暫時無法使用，請聯繫店家客服。');
                 return;
             }
             if (!cart.extraShipping.valid) {
@@ -1869,7 +1869,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 const timer = setTimeout(() => finish(null), timeoutMs);
                 window[callbackName] = result => finish(result && result.status === 'ok' ? result.found === true : null);
                 script.onerror = () => finish(null);
-                script.src = TEST_GAS_URL + '?orderId=' + encodeURIComponent(orderId) +
+                script.src = GAS_URL + '?orderId=' + encodeURIComponent(orderId) +
                     '&phone=' + encodeURIComponent(phone) + '&callback=' + callbackName;
                 document.head.appendChild(script);
             });
@@ -1977,14 +1977,14 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             submitBtn.innerText = '正在送出訂單，請稍候…';
             try {
                 // no-cors POST is opaque; it cannot by itself prove the backend accepted the order.
-                await fetch(TEST_GAS_URL, {
+                await fetch(GAS_URL, {
                     method:'POST', mode:'no-cors',
                     headers:{'Content-Type':'text/plain;charset=utf-8'},
                     body:JSON.stringify(order)
                 });
             } catch (error) {
                 // A network error does not prove the server failed to receive the request.
-                console.warn('TEST POST 未能取得傳送確認：',error);
+                console.warn('訂單 POST 未能取得傳送確認：',error);
             }
             submitBtn.innerText = '正在確認訂單資料…';
             let confirmed = false;
@@ -1999,13 +1999,13 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             } else {
                 submitBtn.innerText = '已送出，請勿重複提交';
                 alert('尚未取得訂單寫入確認。\n訂單編號：' + order.orderId +
-                    '\n請勿重複送出。請先到 TEST 試算表核對訂單編號，或聯繫店家人工查詢。');
+                    '\n請勿重複送出。請先到 正式訂單表格核對訂單編號，或聯繫店家人工查詢。');
             }
         }
 
         // S-07: only confirmed backend writes may lead to LINE notification.
         const SJ_TRANSFER_API_URL = GAS_URL;
-        const SJ_TRANSFER_LINE_URL = 'https://lin.ee/ifHbhYi';
+        
         let sjTransferBusy = false;
         function sjTransferReportKey(orderId) { return 'stillji_transfer_report_' + orderId; }
         function sjTransferVerifySaved(orderId, phone, reportId, timeoutMs = 12000) {
@@ -2032,7 +2032,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 document.head.appendChild(script);
             });
         }
-        async function sjNotifyTransferViaLine() {
+        async function sjSubmitTransferReport() {
             if (sjTransferBusy) return;
             const last5 = document.getElementById('sjTransferLast5').value.trim();
             const date = document.getElementById('sjTransferDate').value;
@@ -2048,7 +2048,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             const localToday = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
             if (date > localToday) { alert('匯款日期不能是未來日期。'); return; }
             if (!/^ORD[A-Za-z0-9_-]{5,40}$/.test(orderId) || !phone) {
-                alert('無法取得訂單編號或聯絡電話，請至訂單查詢頁或聯絡官方 LINE 客服。');
+                alert('無法取得訂單編號或聯絡電話，請至訂單查詢頁或聯絡店家客服。');
                 return;
             }
             let reportId;
@@ -2056,7 +2056,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             try {
                 const saved = JSON.parse(localStorage.getItem(key) || 'null');
                 if (saved && (saved.lastFive !== last5 || saved.transferDate !== date)) {
-                    alert('此訂單已提交過其他匯款資料。如需更正，請聯絡官方 LINE 客服。');
+                    alert('此訂單已提交過其他匯款資料。如需更正，請聯絡店家客服。');
                     return;
                 }
                 reportId = saved && saved.reportId;
@@ -2083,28 +2083,14 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             const verified = await sjTransferVerifySaved(orderId,phone,reportId);
             sjTransferBusy = false;
             button.disabled = false;
-            button.textContent = '確認提交並前往 LINE';
+            button.textContent = '確認提交匯款回報';
             if (verified !== true) {
                 status.textContent = '尚無法確認是否成功儲存。請勿重新匯款；可用相同資料再按一次確認，或聯絡客服。';
-                alert('目前無法確認紀家是否收到回報，請勿重複匯款。請稍後以相同資料重試，或聯絡官方 LINE 客服。');
+                alert('目前無法確認紀家是否收到回報，請勿重複匯款。請稍後以相同資料重試，或聯絡店家客服。');
                 return;
             }
-            const message = '【紀家烘焙坊｜宅配匯款通知】\n訂單編號：' + orderId
-                + '\n匯款帳號後五碼：' + last5 + '\n匯款日期：' + date
-                + '\n已提交匯款回報，煩請協助人工核帳，謝謝！';
-            status.textContent = '匯款回報已儲存，等待人工核帳。請至 LINE 貼上並傳送通知。';
-            try {
-                if (!navigator.clipboard || !window.isSecureContext) throw new Error('clipboard unavailable');
-                await navigator.clipboard.writeText(message);
-                alert('匯款回報已儲存！通知文字也已複製，請到 LINE 貼上並送出。');
-            } catch (_) {
-                window.prompt('匯款回報已儲存！請複製以下訊息，再到 LINE 貼上並送出：',message);
-            }
-            const lineWindow = window.open(SJ_TRANSFER_LINE_URL,'_blank');
-            if (!lineWindow) {
-                if (confirm('匯款回報已儲存，但 LINE 未自動開啟。現在前往官方 LINE？'))
-                    window.location.href = SJ_TRANSFER_LINE_URL;
-            }
+            status.textContent = '匯款回報已成功儲存，等待店家人工核帳。此回報不代表銀行款項已確認入帳。';
+            alert('匯款回報已成功儲存！請保留訂單編號，後續由店家人工核對款項。');
         }
 
         function copyOrderInfo(mode) {
