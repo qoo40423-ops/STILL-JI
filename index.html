@@ -1735,7 +1735,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             const extraFreight = cart.extraShipping;
             if (mode === 'delivery' && extra.boxes > 0) {
                 breakdown.classList.remove('hidden');
-                breakdown.innerText = `蛋黃酥運費 NT$${cart.eggShipping.toLocaleString()}｜${extraFreight.description}` + (extraFreight.valid ? '（分群計算，偏遠按件）' : '（未含待確認運費）');
+                breakdown.innerText = (extraFreight.combinedWithEgg ? extraFreight.description : `蛋黃酥運費 NT${cart.eggShipping.toLocaleString()}｜${extraFreight.description}`) + (extraFreight.valid ? '（分群計算，偏遠按件）' : '（未含待確認運費）');
                 document.getElementById('summaryShippingFee').innerText = cart.shippingFee.toLocaleString();
             } else {
                 breakdown.classList.add('hidden');
