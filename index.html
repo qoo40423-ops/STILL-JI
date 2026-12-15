@@ -1496,16 +1496,41 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             const sun = Math.max(0, Math.floor(Number(document.getElementById('extra_sun')?.value) || 0));
             const pineapple = Math.max(0, Math.floor(Number(document.getElementById('extra_pineapple')?.value) || 0));
             const pastry = wife + sun, total = pastry + pineapple;
-            if (!total) return {fee:0, valid:true, description:'', parcels:0};
+            const q12 = document.getElementById('check_12')?.checked ? Math.max(0, Number(document.getElementById('qty_12')?.value) || 0) : 0;
+            const q15 = document.getElementById('check_15')?.checked ? Math.max(0, Number(document.getElementById('qty_15')?.value) || 0) : 0;
+            const regularEgg = q12 + q15;
+            const remoteFee = isRemoteAddress() ? 10 : 0;
+            const fail = description => ({fee:0,valid:false,description,parcels:0});
+            if (!total) return {fee:0,valid:true,description:'',parcels:0};
+            if (regularEgg && pastry && pineapple)
+                return fail('12／15入蛋黃酥同時搭配老婆餅／太陽餅及鳳梨酥，裝箱方式需洽詢客服。');
+            if (regularEgg && pastry) {
+                if (regularEgg > 2 || pastry > 2)
+                    return fail('老婆餅／太陽餅與12／15入蛋黃酥混裝上限為各2盒，請洽詢客服確認運費。');
+                return {fee:210+remoteFee,valid:true,parcels:1,combinedWithEgg:true,
+                    description:`蛋黃酥與老婆餅／太陽餅合併裝箱：基本運費 NT$210＋偏遠費 NT${remoteFee}`};
+            }
+            if (regularEgg && pineapple) {
+                const parcels=Math.ceil((regularEgg+pineapple)/10), fee=210*parcels, extraRemote=isRemoteAddress()?parcels*10:0;
+                return {fee:fee+extraRemote,valid:true,parcels,combinedWithEgg:true,
+                    description:`12／15入蛋黃酥＋鳳梨酥共 ${regularEgg+pineapple} 盒／${parcels} 件：基本運費 NT${fee}＋偏遠費 NT${extraRemote}`};
+            }
+            const hasSixFour = document.getElementById('check_1')?.checked &&
+                Math.max(0,Number(document.getElementById('qty_1')?.value)||0)===1 &&
+                !document.getElementById('check_2')?.checked && !document.getElementById('check_3')?.checked;
+            if (hasSixFour && ((pastry>=1&&pastry<=2&&pineapple===0)||(pineapple>=1&&pineapple<=3&&pastry===0))) {
+                return {fee:210+remoteFee,valid:true,parcels:1,
+                    description:`6入4盒組合與一般糕點合併裝箱：基本運費 NT$210＋偏遠費 NT${remoteFee}`};
+            }
             let rate;
             if (pineapple && pastry) {
                 const parcels=Math.max(Math.ceil(pastry/8),Math.ceil(total/10));
                 rate = {fee:210*parcels, parcels};
             } else if (pastry) rate = parcelRatePreview(pastry, 8, 1);
             else rate = parcelRatePreview(pineapple, 10, 2);
-            const remoteFee = isRemoteAddress() ? rate.parcels * 10 : 0;
-            return {fee:rate.fee + remoteFee, valid:true, parcels:rate.parcels,
-                description:`一般糕點 ${total} 盒／${rate.parcels} 件：基本運費 NT$${rate.fee}＋偏遠費 NT$${remoteFee}`};
+            const extraRemote = isRemoteAddress() ? rate.parcels * 10 : 0;
+            return {fee:rate.fee + extraRemote,valid:true,parcels:rate.parcels,
+                description:`一般糕點 ${total} 盒／${rate.parcels} 件：基本運費 NT${rate.fee}＋偏遠費 NT${extraRemote}`};
         }
         function collectTestItems() {
             const items = [], eggBundles = [];
@@ -1642,8 +1667,9 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
             productPrice += extra.price;
             selectedItems.push(...extra.specs);
             // Preserve original egg-yolk shipping calculation and add independent extra-product freight.
-            const eggShipping = mode === 'delivery' ? eggShippingComputed : 0;
+            let eggShipping = mode === 'delivery' ? eggShippingComputed : 0;
             const extraShipping = mode === 'delivery' ? getExtraShippingPreview() : {fee:0, valid:true, description:''};
+            if (extraShipping.combinedWithEgg) eggShipping = 0;
             const shippingFeeFinal = eggShipping + extraShipping.fee;
             const totalAmount = productPrice + bagPrice + shippingFeeFinal;
 
@@ -1753,7 +1779,7 @@ body h1,body h2,body h3,body h4,body h5,body h6,.brand-product-title{font-family
                 return;
             }
             if (!cart.extraShipping.valid) {
-                alert('此訂單一般糕點運費尚待人工確認，暫不開放送出。');
+                alert(cart.extraShipping.description || '此商品組合因裝箱限制，請洽詢客服確認運費。');
                 return;
             }
             const testSelection = collectTestItems();
