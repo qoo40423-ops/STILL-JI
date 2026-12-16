@@ -155,7 +155,7 @@ function sjbr_parseBankTxt_(txt) {
       rows.push({
         fingerprint:fingerprint, date:date, dateText:dateText, time:timeToken,
         summary:summary, income:amount, balance:balanceValue,
-        ticketLast4:ticket.slice(-4), bank:bankToken, sourceLine:index + 1
+        ticketLast4:ticket.slice(-4), accountLast5:ticket.slice(-5), bank:bankToken, sourceLine:index + 1
       });
     } catch (err) {
       bad.push('第 ' + (index + 1) + ' 行：' + err.message);
@@ -180,19 +180,47 @@ function sjbr_dayNumber_(value) {
   return Math.floor(Date.UTC(y, mo - 1, day) / 86400000);
 }
 
+function sjbr_checkedAtKey_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, 'Asia/Taipei', 'MM/dd-HH:mm');
+  }
+  const s = String(value == null ? '' : value).trim();
+  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})[- ](\\d{1,2}):(\\d{2})$/);
+  return m ? ('0' + Number(m[1])).slice(-2) + '/' + ('0' + Number(m[2])).slice(-2) + '-' +
+    ('0' + Number(m[3])).slice(-2) + ':' + m[4] : '';
+}
+
 function sjbr_getMatches_(ss, transactions) {
   const ledger = ss.getSheetByName(SJBR_PAYMENT_SHEET_);
   const n = Math.max(0, ledger.getLastRow() - 1);
   const entries = n ? ledger.getRange(2, 1, n, SJBR_PAYMENT_HEADERS_.length).getValues() : [];
   return transactions.map(tx => {
     const candidates = [];
+    const paidMatches = [];
+    const txDay = sjbr_dayNumber_(tx.date);
+    const txCheckedAt = sjbr_checkedAtKey_(tx.date instanceof Date
+      ? new Date(tx.date.getFullYear(), tx.date.getMonth(), tx.date.getDate(), Number(String(tx.time).slice(0,2)), Number(String(tx.time).slice(3,5)))
+      : '');
+    const txDateTimeKey = Utilities.formatDate(tx.date, 'Asia/Taipei', 'MM/dd') + '-' + String(tx.time).slice(0,5);
     entries.forEach((r, i) => {
-      if (String(r[5]) !== 'UNPAID') return;
+      const status = String(r[5] == null ? '' : r[5]).trim().toUpperCase();
       const approved = Number(r[2]);
+      if (!Number.isFinite(approved) || Math.round(approved * 100) !== Math.round(tx.income * 100)) return;
+      if (status === 'PAID') {
+        const accountLast5 = String(r[6] == null ? '' : r[6]).replace(/\\D/g, '').slice(-5);
+        const checkedAt = sjbr_checkedAtKey_(r[7]);
+        if (accountLast5 && accountLast5 === String(tx.accountLast5 || '') && checkedAt && checkedAt === txDateTimeKey) {
+          paidMatches.push({
+            ledgerRow:i + 2, orderId:String(r[0]), orderType:String(r[1]),
+            approved:approved, accountLast5:accountLast5, checkedAt:checkedAt,
+            status:'PAID'
+          });
+        }
+        return;
+      }
+      if (status !== 'UNPAID') return;
       const createdDay = sjbr_dayNumber_(r[3]);
-      const txDay = sjbr_dayNumber_(tx.date);
-      if (!Number.isFinite(approved) || createdDay === null || txDay === null) return;
-      if (Math.round(approved * 100) !== Math.round(tx.income * 100)) return;
+      if (createdDay === null || txDay === null) return;
       const delta = Math.abs(txDay - createdDay);
       if (delta > 3) return;
       candidates.push({
@@ -202,7 +230,7 @@ function sjbr_getMatches_(ss, transactions) {
           : String(r[3]), dayDiff:delta
       });
     });
-    return {transaction:tx, candidates:candidates};
+    return {transaction:tx, candidates:candidates, paidMatches:paidMatches};
   });
 }
 
@@ -219,7 +247,8 @@ function sjbr_previewBankTxt(txt) {
     fingerprint:x.transaction.fingerprint,
     date:x.transaction.dateText, time:x.transaction.time, amount:x.transaction.income,
     summary:x.transaction.summary, duplicate:existing.has(x.transaction.fingerprint),
-    candidates:x.candidates.map(c => ({orderId:c.orderId, orderType:c.orderType, approved:c.approved, createdAt:c.createdAt, dayDiff:c.dayDiff}))
+    candidates:x.candidates.map(c => ({orderId:c.orderId, orderType:c.orderType, approved:c.approved, createdAt:c.createdAt, dayDiff:c.dayDiff})),
+    paidMatches:x.paidMatches.map(p => ({orderId:p.orderId, orderType:p.orderType, approved:p.approved, accountLast5:p.accountLast5, checkedAt:p.checkedAt, status:p.status}))
   }));
   const paidAudit = sjbr_checkPaidRecordsReadOnly();
   return {transactions:result, paidAudit:paidAudit, bad:parsed.bad, parsedCount:parsed.rows.length,
