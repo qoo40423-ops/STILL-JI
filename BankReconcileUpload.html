@@ -48,7 +48,7 @@ function preview(){
     render(data.transactions);
   }).withFailureHandler(err=>{status('預覽失敗：'+(err.message||err));}).sjbr_previewBankTxt(rawText);
 }
-function render(items){
+function render(items, allowConfirm){
   const root=document.getElementById('results');root.innerHTML='';
   items.forEach(tx=>{
     const div=document.createElement('div');div.className='item';
@@ -57,9 +57,13 @@ function render(items){
     if(!tx.candidates.length) inner+='<p class="warn">沒有符合條件的 UNPAID 訂單。</p>';
     tx.candidates.forEach(c=>{
       inner+='<p>候選訂單：<b>'+esc(c.orderId)+'</b>（'+esc(c.orderType)+'）｜成立 '+esc(c.createdAt)+'｜相差 '+c.dayDiff+' 天</p>';
-      if(!tx.duplicate) inner+='<button class="confirm" disabled title="請先匯入後再人工核帳">匯入後可人工確認</button>';
+      if(allowConfirm && !tx.duplicate) inner+='<button class="confirm" data-fp="'+esc(tx.fingerprint)+'" data-order="'+esc(c.orderId)+'">人工確認入帳</button>';
+      else if(!tx.duplicate) inner+='<span class="muted">匯入後可逐筆人工確認</span>';
     });
     div.innerHTML=inner;root.appendChild(div);
+  });
+  root.querySelectorAll('button.confirm').forEach(btn=>{
+    btn.addEventListener('click',()=>confirmMatch(btn.dataset.fp,btn.dataset.order,btn));
   });
 }
 function doImport(){
@@ -67,8 +71,18 @@ function doImport(){
   if(!confirm('確定將這份 TXT 匯入 TEST 試算表？\n只新增銀行交易及候選紀錄，不會自動改成已付款。'))return;
   document.getElementById('importBtn').disabled=true;status('正在匯入 TEST……');
   google.script.run.withSuccessHandler(r=>{
-    status('匯入完成。新增 '+r.imported+' 筆；略過重複 '+r.skipped+' 筆；候選配對 '+r.candidatePairs+' 組。'+(r.bad.length?'\n未安全辨識行：\n'+r.bad.join('\n'):'')+'\n請至「銀行核帳候選」工作表逐筆核對。');
+    status('匯入完成。新增 '+r.imported+' 筆；略過重複 '+r.skipped+' 筆；候選配對 '+r.candidatePairs+' 組；排除支出 '+r.ignoredExpense+' 筆。'+(r.bad.length?'\n未安全辨識行：\n'+r.bad.join('\n'):'')+'\n請確認銀行實際入帳後，再逐筆按下人工確認。');
+    render(previewData.transactions,true);
   }).withFailureHandler(err=>{status('匯入失敗：'+(err.message||err));document.getElementById('importBtn').disabled=false;}).sjbr_importBankTxt(rawText);
+}
+function confirmMatch(fp,id,button){
+  if(!confirm('請再次確認：銀行帳戶已實際收到這筆款項，且此交易確實屬於訂單 '+id+'？\n確認後會將該訂單付款狀態改為 PAID。'))return;
+  button.disabled=true;button.textContent='核帳中……';
+  google.script.run.withSuccessHandler(r=>{
+    button.textContent='已人工確認';status('訂單 '+r.orderId+' 已由管理員人工確認入帳。');
+  }).withFailureHandler(err=>{
+    button.disabled=false;button.textContent='人工確認入帳';status('確認失敗：'+(err.message||err));
+  }).sjbr_confirmBankPayment(fp,id);
 }
 </script>
 </body>
