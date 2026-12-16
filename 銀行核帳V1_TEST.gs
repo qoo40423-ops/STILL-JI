@@ -1,10 +1,11 @@
 /**
- * STILL JI｜台企銀 TXT 核帳模組 V1（TEST ONLY）
+ * STILL JI｜台企銀 TXT 核帳模組 V1（PROD）
  * 獨立模組；不呼叫 productionSpreadsheet_、doPost、doGet。
- * 固定只連線至已確認的 TEST 試算表。
+ * 固定只連線至 STILL JI 正式試算表。
  * 匯入與比對不會自動改付款狀態；只有管理員在畫面逐筆點選確認才會標記 PAID。
  */
-const SJBR_TEST_SPREADSHEET_ID_ = '1wtGzPPY3ylO2b296SU9XdiHIVfntYJ-ec-mB6ojTL48';
+const SJBR_PROD_SPREADSHEET_ID_ = '1F_iO3anYU0V9FpryvVn1LfmEFO4HSox9JFk5gsmtgzo';
+const SJBR_PROD_SPREADSHEET_NAME_ = 'STILL JI｜正式訂單管理';
 const SJBR_PAYMENT_SHEET_ = '付款管理';
 const SJBR_PAYMENT_HEADERS_ = ['訂單編號','訂單類型','核定金額','成立時間','付款期限','付款狀態','帳號末五碼','核對時間','管理備註'];
 const SJBR_BANK_SHEET_ = '銀行入帳匯入';
@@ -15,20 +16,21 @@ const SJBR_AUDIT_SHEET_ = '銀行核帳紀錄';
 const SJBR_AUDIT_HEADERS_ = ['操作時間','操作','交易指紋','訂單編號','金額','結果','操作帳號'];
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('銀行核帳（TEST）')
+  SpreadsheetApp.getUi().createMenu('銀行核帳（正式）')
     .addItem('匯入台企銀 TXT', 'sjbr_showUploadDialog')
-    .addItem('檢查 TEST 環境', 'sjbr_testPreflight')
+    .addItem('檢查正式環境', 'sjbr_testPreflight')
     .addToUi();
 }
 
-function sjbr_testSpreadsheet_() {
-  const ss = SpreadsheetApp.openById(SJBR_TEST_SPREADSHEET_ID_);
-  if (ss.getId() !== SJBR_TEST_SPREADSHEET_ID_) throw new Error('安全停止：TEST 試算表 ID 不符');
+function sjbr_prodSpreadsheet_() {
+  const ss = SpreadsheetApp.openById(SJBR_PROD_SPREADSHEET_ID_);
+  if (ss.getId() !== SJBR_PROD_SPREADSHEET_ID_) throw new Error('安全停止：正式試算表 ID 不符');
+  if (ss.getName() !== SJBR_PROD_SPREADSHEET_NAME_) throw new Error('安全停止：正式試算表名稱不符；未進行任何寫入');
   if (ss.getSheetByName('現場自取') === null || ss.getSheetByName('宅配到府') === null) {
-    throw new Error('安全停止：找不到 TEST 訂單工作表；未進行任何寫入');
+    throw new Error('安全停止：找不到正式訂單工作表；未進行任何寫入');
   }
   const ledger = ss.getSheetByName(SJBR_PAYMENT_SHEET_);
-  if (!ledger) throw new Error('安全停止：TEST 試算表缺少「付款管理」工作表；請先確認 TEST 資料，不會自動建立付款管理表');
+  if (!ledger) throw new Error('安全停止：正式試算表缺少「付款管理」工作表；請先確認 TEST 資料，不會自動建立付款管理表');
   const actual = ledger.getRange(1, 1, 1, SJBR_PAYMENT_HEADERS_.length).getDisplayValues()[0];
   if (JSON.stringify(actual) !== JSON.stringify(SJBR_PAYMENT_HEADERS_)) {
     throw new Error('安全停止：「付款管理」欄位與預期不符；未進行任何寫入');
@@ -52,20 +54,20 @@ function sjbr_ensureSheet_(ss, name, headers) {
 }
 
 function sjbr_showUploadDialog() {
-  sjbr_testSpreadsheet_();
+  sjbr_prodSpreadsheet_();
   const html = HtmlService.createHtmlOutputFromFile('BankReconcileUpload')
     .setWidth(760).setHeight(680);
-  SpreadsheetApp.getUi().showModalDialog(html, '台企銀帳戶明細匯入｜TEST');
+  SpreadsheetApp.getUi().showModalDialog(html, '台企銀帳戶明細匯入｜正式');
 }
 
 function sjbr_testPreflight() {
-  const ss = sjbr_testSpreadsheet_();
+  const ss = sjbr_prodSpreadsheet_();
   const ledger = ss.getSheetByName(SJBR_PAYMENT_SHEET_);
   const unpaid = ledger.getLastRow() > 1
     ? ledger.getRange(2, 1, ledger.getLastRow() - 1, SJBR_PAYMENT_HEADERS_.length).getValues().filter(r => String(r[5]) === 'UNPAID').length
     : 0;
-  const msg = 'TEST 環境檢查通過。\n付款管理待付款筆數：' + unpaid +
-    '\n正式試算表未連線；本檢查不會修改任何資料。';
+  const msg = '正式環境連線檢查通過。\n付款管理待付款筆數：' + unpaid +
+    '\n已連線正式試算表；本檢查不會修改付款資料。';
   Logger.log(msg);
   SpreadsheetApp.getUi().alert(msg);
   return {ok:true, unpaid:unpaid};
@@ -180,7 +182,7 @@ function sjbr_getMatches_(ss, transactions) {
 }
 
 function sjbr_previewBankTxt(txt) {
-  const ss = sjbr_testSpreadsheet_();
+  const ss = sjbr_prodSpreadsheet_();
   const parsed = sjbr_parseBankTxt_(txt);
   const matches = sjbr_getMatches_(ss, parsed.rows);
   const bank = ss.getSheetByName(SJBR_BANK_SHEET_);
@@ -203,7 +205,7 @@ function sjbr_importBankTxt(txt) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const ss = sjbr_testSpreadsheet_();
+    const ss = sjbr_prodSpreadsheet_();
     const parsed = sjbr_parseBankTxt_(txt);
     const bank = sjbr_ensureSheet_(ss, SJBR_BANK_SHEET_, SJBR_BANK_HEADERS_);
     const matchSheet = sjbr_ensureSheet_(ss, SJBR_MATCH_SHEET_, SJBR_MATCH_HEADERS_);
@@ -243,7 +245,7 @@ function sjbr_confirmBankPayment(fingerprint, orderId) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const ss = sjbr_testSpreadsheet_();
+    const ss = sjbr_prodSpreadsheet_();
     const ledger = ss.getSheetByName(SJBR_PAYMENT_SHEET_);
     const bank = ss.getSheetByName(SJBR_BANK_SHEET_);
     const matches = ss.getSheetByName(SJBR_MATCH_SHEET_);
