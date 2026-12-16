@@ -72,7 +72,7 @@ function render(items, allowConfirm){
     if(!tx.candidates.length && !(tx.paidMatches&&tx.paidMatches.length)) inner+='<p class="warn">沒有符合條件的 UNPAID／PAID 訂單。</p>';
     if(tx.paidMatches&&tx.paidMatches.length){
       tx.paidMatches.forEach(p=>{
-        inner+='<div class="item"><b>已對應 PAID 訂單（唯讀，不需再次確認）</b><p>訂單：<b>'+esc(p.orderId)+'</b>（'+esc(p.orderType)+'）｜金額 '+Number(p.approved).toLocaleString('zh-TW')+' 元</p><p>帳號末五碼：'+esc(p.accountLast5)+'｜核對時間：'+esc(p.checkedAt)+'</p></div>';
+        inner+='<div class="item"><b>已對應 PAID 訂單（唯讀，不需再次確認）</b><p>訂單：<b>'+esc(p.orderId)+'</b>（'+esc(p.orderType)+'）｜金額 '+Number(p.approved).toLocaleString('zh-TW')+' 元</p><p>帳號末四碼：'+esc(p.accountLast4)+'｜核對時間：'+esc(p.checkedAt)+'</p></div>';
       });
     }
     tx.candidates.forEach(c=>{
