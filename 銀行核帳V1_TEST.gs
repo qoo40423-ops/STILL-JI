@@ -84,6 +84,7 @@ function sjbr_parseBankTxt_(txt) {
 
   const rows = [];
   const bad = [];
+  let ignoredExpense = 0;
   lines.forEach((line, index) => {
     const trimmed = line.trim();
     if (!trimmed || !/^\d{2,3}\/\d{1,2}\/\d{1,2}\s/.test(trimmed)) return;
@@ -103,7 +104,11 @@ function sjbr_parseBankTxt_(txt) {
       if (money.length < 2) throw new Error('金額欄位不足，無法確認收入與餘額');
       const income = money.find(t => t.start >= incomeCol && t.start < balanceCol);
       const balance = money[money.length - 1];
-      if (!income) throw new Error('無法依欄位位置確認收入金額；此筆略過以避免把支出誤認為收入');
+      if (!income) {
+        const debit = money.some(t => t.start < incomeCol) && money[money.length - 1].start >= balanceCol;
+        if (debit) { ignoredExpense++; return; }
+        throw new Error('無法依欄位位置確認收入金額；此筆略過以避免把支出誤認為收入');
+      }
       if (income === balance) throw new Error('收入金額與餘額欄位無法區分');
       const dateParts = dateToken.split('/').map(Number);
       if (dateParts.length !== 3 || dateParts[0] < 100 || dateParts[1] < 1 || dateParts[1] > 12 || dateParts[2] < 1 || dateParts[2] > 31) {
@@ -130,7 +135,7 @@ function sjbr_parseBankTxt_(txt) {
     }
   });
   if (!rows.length) throw new Error('沒有成功解析任何入帳交易。' + (bad.length ? '\n' + bad.join('\n') : ''));
-  return {rows:rows, bad:bad, totalTransactionLines:rows.length + bad.length};
+  return {rows:rows, bad:bad, ignoredExpense:ignoredExpense, totalTransactionLines:rows.length + bad.length + ignoredExpense};
 }
 
 function sjbr_dayNumber_(value) {
@@ -191,7 +196,7 @@ function sjbr_previewBankTxt(txt) {
   }));
   return {transactions:result, bad:parsed.bad, parsedCount:parsed.rows.length,
     candidatePairs:result.reduce((a,x)=>a+x.candidates.length,0),
-    duplicateCount:result.filter(x=>x.duplicate).length};
+    duplicateCount:result.filter(x=>x.duplicate).length, ignoredExpense:parsed.ignoredExpense};
 }
 
 function sjbr_importBankTxt(txt) {
@@ -225,7 +230,7 @@ function sjbr_importBankTxt(txt) {
       audit.appendRow([now, '匯入銀行入帳', tx.fingerprint, '', tx.income, '已匯入；未變更任何訂單付款狀態', Session.getActiveUser().getEmail() || '']);
     });
     SpreadsheetApp.flush();
-    return {ok:true, imported:imported, skipped:skipped, candidatePairs:candidateCount, bad:parsed.bad};
+    return {ok:true, imported:imported, skipped:skipped, candidatePairs:candidateCount, ignoredExpense:parsed.ignoredExpense, bad:parsed.bad};
   } finally {
     lock.releaseLock();
   }
