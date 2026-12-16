@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><meta charset="utf-8">
+<style>
+body{font:14px Arial,sans-serif;color:#222;padding:18px}
+.summary{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+.tile{border:1px solid #ddd;border-radius:8px;padding:12px;min-width:110px}
+.num{font-size:22px;font-weight:bold;margin-top:4px}
+table{border-collapse:collapse;width:100%;margin-top:12px}
+th,td{border:1px solid #ddd;padding:8px;text-align:left;vertical-align:top}
+th{background:#f5f5f5}
+.issue{color:#a12622;font-weight:bold}
+#status{white-space:pre-wrap;margin:10px 0}
+button{padding:8px 14px;cursor:pointer}
+</style></head><body>
+<h2>PAID 已付款資料唯讀檢查</h2>
+<p>僅讀取正式試算表「付款管理」中 PAID 資料，不會修改訂單或付款狀態。</p>
+<button onclick="run()">重新檢查</button><div id="status">正在讀取……</div>
+<div id="summary" class="summary"></div><div id="table"></div>
+<script>
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function run(){
+ document.getElementById('status').textContent='正在檢查正式資料……';
+ google.script.run.withSuccessHandler(render).withFailureHandler(e=>{
+  document.getElementById('status').textContent='檢查失敗：'+(e.message||e);
+ }).sjbr_checkPaidRecordsReadOnly();
+}
+function render(d){
+ document.getElementById('status').textContent='試算表：'+d.spreadsheetName+'｜檢查時間：'+d.checkedAt;
+ document.getElementById('summary').innerHTML=[
+  ['PAID 總筆數',d.paidCount],['資料正常',d.cleanCount],['需確認',d.issueCount]
+ ].map(x=>'<div class="tile">'+esc(x[0])+'<div class="num">'+esc(x[1])+'</div></div>').join('');
+ const rows=d.records.map(r=>'<tr><td>'+esc(r.row)+'</td><td>'+esc(r.orderId)+'</td><td>'+esc(r.orderType)+'</td><td>'+esc(r.amount)+'</td><td>'+esc(r.createdAt)+'</td><td>'+esc(r.checkedAt)+'</td><td class="issue">'+esc(r.issues.join('、')||'正常')+'</td></tr>').join('');
+ document.getElementById('table').innerHTML='<table><thead><tr><th>列</th><th>訂單編號</th><th>類型</th><th>金額</th><th>成立時間</th><th>核對時間</th><th>檢查結果</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+run();
+</script></body></html>
