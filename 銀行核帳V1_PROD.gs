@@ -2,7 +2,7 @@
  * STILL JI｜台企銀 TXT 核帳模組 V1（PROD）
  * 獨立模組；不呼叫 productionSpreadsheet_、doPost、doGet。
  * 固定只連線至 STILL JI 正式試算表。
- * 匯入與比對不會自動改付款狀態；只有管理員在畫面逐筆點選確認才會標記 PAID。
+ * 本模組僅供人工查帳預覽；只讀正式付款資料，不寫入銀行紀錄、不修改付款狀態。
  */
 const SJBR_PROD_SPREADSHEET_ID_ = '1F_iO3anYU0V9FpryvVn1LfmEFO4HSox9JFk5gsmtgzo';
 const SJBR_PROD_SPREADSHEET_NAME_ = 'STILL JI｜正式訂單管理';
@@ -21,7 +21,7 @@ const SJBR_AUDIT_HEADERS_ = ['操作時間','操作','交易指紋','訂單編�
  */
 function sjbr_onOpen(e) {
   SpreadsheetApp.getUi().createMenu('銀行核帳（正式）')
-    .addItem('匯入台企銀 TXT', 'sjbr_showUploadDialog')
+    .addItem('台企銀 TXT 人工查帳', 'sjbr_showUploadDialog')
     .addItem('檢查正式環境＋PAID 訂單', 'sjbr_testPreflight')
     .addToUi();
 }
@@ -75,7 +75,7 @@ function sjbr_showUploadDialog() {
   sjbr_prodSpreadsheet_();
   const html = HtmlService.createHtmlOutputFromFile('BankReconcileUpload')
     .setWidth(760).setHeight(680);
-  SpreadsheetApp.getUi().showModalDialog(html, '台企銀帳戶明細匯入｜正式');
+  SpreadsheetApp.getUi().showModalDialog(html, '台企銀帳戶明細人工查帳｜唯讀');
 }
 
 function sjbr_testPreflight() {
@@ -151,6 +151,10 @@ function sjbr_parseBankTxt_(txt) {
       }
       const summary = tokens.slice(1, money.length ? tokens.indexOf(money[0]) : refIndex).map(t => t.v).join(' ');
       const ticket = refIndex >= 0 ? tokens[refIndex].v : tokens[accountIndex].v;
+      // 「資料內容」位於票據號碼之後、收付行之前；只取該欄，不把「跨行轉」摘要當備註。
+      const memo = refIndex >= 0
+        ? tokens.slice(refIndex + 1, tokens.length - 2).map(t => t.v).join(' ').trim()
+        : '';
       const accountToken = accountIndex >= 0 ? tokens[accountIndex].v : ticket;
       // 純數字帳號（例如 0057589502051600）取末四碼；
       // 人工註記格式（例如 2371陳桂英１２）取開頭四碼，忽略姓名與後綴註記。
@@ -161,12 +165,12 @@ function sjbr_parseBankTxt_(txt) {
       const balanceValue = Number(balance.v.replace(/,/g, ''));
       if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(balanceValue)) throw new Error('金額數值無效');
       const dateText = Utilities.formatDate(date, 'Asia/Taipei', 'yyyy-MM-dd');
-      const fpSource = [dateText, timeToken, summary, amount.toFixed(2), balanceValue.toFixed(2), ticket, bankToken].join('|');
+      const fpSource = [dateText, timeToken, summary, memo, amount.toFixed(2), balanceValue.toFixed(2), ticket, bankToken].join('|');
       const fingerprint = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, fpSource, Utilities.Charset.UTF_8)
         .map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
       rows.push({
         fingerprint:fingerprint, date:date, dateText:dateText, time:timeToken,
-        summary:summary, income:amount, balance:balanceValue,
+        summary:summary, memo:memo, income:amount, balance:balanceValue,
         ticketLast4:accountLast4, accountLast4:accountLast4, bank:bankToken, sourceLine:index + 1
       });
     } catch (err) {
@@ -254,7 +258,7 @@ function sjbr_previewBankTxt(txt) {
   const result = matches.map(x => ({
     fingerprint:x.transaction.fingerprint,
     date:x.transaction.dateText, time:x.transaction.time, amount:x.transaction.income,
-    summary:x.transaction.summary, duplicate:existing.has(x.transaction.fingerprint),
+    memo:x.transaction.memo, duplicate:existing.has(x.transaction.fingerprint),
     candidates:x.candidates.map(c => ({orderId:c.orderId, orderType:c.orderType, approved:c.approved, createdAt:c.createdAt, dayDiff:c.dayDiff})),
     paidMatches:x.paidMatches.map(p => ({orderId:p.orderId, orderType:p.orderType, approved:p.approved, accountLast4:p.accountLast4, checkedAt:p.checkedAt, status:p.status}))
   }));
@@ -263,94 +267,6 @@ function sjbr_previewBankTxt(txt) {
     candidatePairs:result.reduce((a,x)=>a+x.candidates.length,0),
     duplicateCount:result.filter(x=>x.duplicate).length, ignoredExpense:parsed.ignoredExpense};
 }
-
-function sjbr_importBankTxt(txt) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const ss = sjbr_prodSpreadsheet_();
-    const parsed = sjbr_parseBankTxt_(txt);
-    const bank = sjbr_ensureSheet_(ss, SJBR_BANK_SHEET_, SJBR_BANK_HEADERS_);
-    const matchSheet = sjbr_ensureSheet_(ss, SJBR_MATCH_SHEET_, SJBR_MATCH_HEADERS_);
-    const audit = sjbr_ensureSheet_(ss, SJBR_AUDIT_SHEET_, SJBR_AUDIT_HEADERS_);
-    const existing = new Set();
-    if (bank.getLastRow() > 1) bank.getRange(2, 1, bank.getLastRow() - 1, 1).getDisplayValues().forEach(r => existing.add(r[0]));
-    const matchSets = sjbr_getMatches_(ss, parsed.rows);
-    const now = new Date();
-    let imported = 0, skipped = 0, candidateCount = 0;
-    matchSets.forEach(set => {
-      const tx = set.transaction;
-      if (existing.has(tx.fingerprint)) { skipped++; return; }
-      bank.appendRow([tx.fingerprint, tx.date, tx.time, tx.summary, tx.income, tx.balance, tx.ticketLast4, tx.bank, now]);
-      existing.add(tx.fingerprint);
-      imported++;
-      if (!set.candidates.length) {
-        matchSheet.appendRow([tx.fingerprint, tx.date, tx.time, tx.income, '', '', '', '', '無符合訂單', '無候選', '']);
-      } else {
-        set.candidates.forEach(c => {
-          matchSheet.appendRow([tx.fingerprint, tx.date, tx.time, tx.income, c.orderId, c.orderType, c.approved, c.createdAt, '金額相同；不限制匯款天數', '待人工核對', '']);
-          candidateCount++;
-        });
-      }
-      audit.appendRow([now, '匯入銀行入帳', tx.fingerprint, '', tx.income, '已匯入；未變更任何訂單付款狀態', Session.getActiveUser().getEmail() || '']);
-    });
-    SpreadsheetApp.flush();
-    return {ok:true, imported:imported, skipped:skipped, candidatePairs:candidateCount, ignoredExpense:parsed.ignoredExpense, bad:parsed.bad};
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/** 僅在管理員逐筆點擊確認後執行；不接受僅憑候選比對自動付款。 */
-function sjbr_confirmBankPayment(fingerprint, orderId) {
-  if (!/^[a-f0-9]{64}$/.test(String(fingerprint))) throw new Error('交易識別碼格式錯誤');
-  if (!/^ORD[A-Za-z0-9_-]{5,40}$/.test(String(orderId))) throw new Error('訂單編號格式錯誤');
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const ss = sjbr_prodSpreadsheet_();
-    const ledger = ss.getSheetByName(SJBR_PAYMENT_SHEET_);
-    const bank = ss.getSheetByName(SJBR_BANK_SHEET_);
-    const matches = ss.getSheetByName(SJBR_MATCH_SHEET_);
-    const audit = sjbr_ensureSheet_(ss, SJBR_AUDIT_SHEET_, SJBR_AUDIT_HEADERS_);
-    if (!bank || !matches) throw new Error('找不到已匯入的銀行交易或候選紀錄');
-    const bankRows = bank.getLastRow() > 1 ? bank.getRange(2,1,bank.getLastRow()-1,SJBR_BANK_HEADERS_.length).getValues() : [];
-    const tx = bankRows.find(r => String(r[0]) === fingerprint);
-    if (!tx) throw new Error('找不到這筆銀行入帳');
-    const matchRows = matches.getLastRow() > 1 ? matches.getRange(2,1,matches.getLastRow()-1,SJBR_MATCH_HEADERS_.length).getValues() : [];
-    const candidate = matchRows.find(r => String(r[0]) === fingerprint && String(r[4]) === orderId);
-    if (!candidate || String(candidate[9]) !== '待人工核對') throw new Error('找不到待人工核對的交易與訂單配對，或此配對已處理');
-    if (Math.round(Number(candidate[3]) * 100) !== Math.round(Number(candidate[6]) * 100)) throw new Error('金額不再相符，停止確認');
-    const ledgerRows = ledger.getLastRow() > 1 ? ledger.getRange(2,1,ledger.getLastRow()-1,SJBR_PAYMENT_HEADERS_.length).getValues() : [];
-    const orderMatches = [];
-    ledgerRows.forEach((r,i) => { if (String(r[0]) === orderId) orderMatches.push(i + 2); });
-    if (orderMatches.length !== 1) throw new Error('付款管理中找不到唯一訂單，停止確認');
-    const ledgerRow = orderMatches[0];
-    const row = ledger.getRange(ledgerRow,1,1,SJBR_PAYMENT_HEADERS_.length).getValues()[0];
-    if (String(row[5]) !== 'UNPAID') throw new Error('訂單目前不是 UNPAID；可能已付款或已過期，停止確認');
-    const liveAmount = Number(row[2]);
-    const liveTxAmount = Number(tx[4]);
-    if (!Number.isFinite(liveAmount) || !Number.isFinite(liveTxAmount) ||
-        Math.round(liveAmount * 100) !== Math.round(liveTxAmount * 100)) {
-      throw new Error('付款管理目前核定金額與銀行入帳金額不符，停止確認');
-    }
-    const prior = audit.getLastRow() > 1 ? audit.getRange(2,1,audit.getLastRow()-1,SJBR_AUDIT_HEADERS_.length).getValues() : [];
-    if (prior.some(r => String(r[2]) === fingerprint && String(r[1]) === '人工確認已入帳')) throw new Error('這筆銀行交易已被使用，禁止重複核帳');
-    if (prior.some(r => String(r[3]) === orderId && String(r[1]) === '人工確認已入帳')) throw new Error('這筆訂單已有人工入帳紀錄，禁止重複核帳');
-    const now = new Date();
-    ledger.getRange(ledgerRow,6).setValue('PAID');
-    ledger.getRange(ledgerRow,8).setValue(now);
-    matches.getRange(matchRows.findIndex(r => String(r[0]) === fingerprint && String(r[4]) === orderId) + 2,10,1,2)
-      .setValues([['人工確認已入帳',now]]);
-    audit.appendRow([now,'人工確認已入帳',fingerprint,orderId,Number(tx[4]),'管理員逐筆確認；已更新付款管理為 PAID',Session.getActiveUser().getEmail() || '']);
-    SpreadsheetApp.flush();
-    return {ok:true, orderId:orderId, status:'PAID'};
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-
 
 /**
  * 核帳同步檢查 PAID：唯讀檢查付款管理所有 PAID 訂單。
