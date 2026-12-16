@@ -25,7 +25,7 @@
   <button class="primary" onclick="preview()">預覽解析與比對</button>
   <button id="importBtn" onclick="doImport()" disabled>確認匯入正式系統</button>
   <div id="status"></div>
-  <div id="results"></div>
+  <div id="paidAudit"></div>\n  <div id="results"></div>
 <script>
 let rawText = '';
 let previewData = null;
@@ -45,9 +45,23 @@ function preview(){
   google.script.run.withSuccessHandler(data=>{
     previewData=data;document.getElementById('importBtn').disabled=false;
     status('解析成功：'+data.parsedCount+' 筆；候選配對 '+data.candidatePairs+' 組；重複交易 '+data.duplicateCount+' 筆。'+(data.bad.length?'\n未能安全辨識的行：\n'+data.bad.join('\n'):''));
-    render(data.transactions);
+    renderPaidAudit(data.paidAudit);\n    render(data.transactions);
   }).withFailureHandler(err=>{status('預覽失敗：'+(err.message||err));}).sjbr_previewBankTxt(rawText);
 }
+
+function renderPaidAudit(a){
+  const root=document.getElementById('paidAudit');
+  if(!a){root.textContent='PAID 訂單檢查資料未回傳。';return;}
+  let html='<div class="item"><h3>同步檢查 PAID 已付款訂單（唯讀）</h3>';
+  html+='<b>共 '+a.paidCount+' 筆</b>｜正常 '+a.cleanCount+' 筆｜需注意 '+a.issueCount+' 筆';
+  html+='<div class="muted">檢查時間：'+esc(a.checkedAt)+'；只檢查，不會修改 PAID 狀態。</div>';
+  a.records.filter(x=>x.issues.length).forEach(x=>{
+    html+='<p class="warn">第 '+x.row+' 列｜'+esc(x.orderId)+'｜'+esc(x.orderType)+'｜'+esc(x.issues.join('、'))+'</p>';
+  });
+  if(!a.issueCount) html+='<p>目前 PAID 訂單資料檢查均正常。</p>';
+  html+='</div>';root.innerHTML=html;
+}
+
 function render(items, allowConfirm){
   const root=document.getElementById('results');root.innerHTML='';
   items.forEach(tx=>{
