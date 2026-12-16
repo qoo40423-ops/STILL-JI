@@ -19,6 +19,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('銀行核帳（正式）')
     .addItem('匯入台企銀 TXT', 'sjbr_showUploadDialog')
     .addItem('檢查正式環境', 'sjbr_testPreflight')
+    .addItem('PAID 已付款資料唯讀檢查', 'sjbr_showPaidAudit')
     .addToUi();
 }
 
@@ -282,4 +283,75 @@ function sjbr_confirmBankPayment(fingerprint, orderId) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+/**
+ * PAID 資料唯讀檢查：只讀取「付款管理」，不寫入任何工作表或修改付款狀態。
+ * 檢查 PAID 筆數、重複訂單編號、欄位缺漏及金額／日期格式。
+ */
+function sjbr_checkPaidRecordsReadOnly() {
+  const ss = sjbr_prodSpreadsheet_();
+  const ledger = ss.getSheetByName(SJBR_PAYMENT_SHEET_);
+  const lastRow = ledger.getLastRow();
+  const values = lastRow > 1
+    ? ledger.getRange(2, 1, lastRow - 1, SJBR_PAYMENT_HEADERS_.length).getValues()
+    : [];
+  const paid = [];
+  values.forEach((r, i) => {
+    if (String(r[5]).trim().toUpperCase() !== 'PAID') return;
+    const amount = Number(r[2]);
+    const createdDay = sjbr_dayNumber_(r[3]);
+    const issues = [];
+    const orderId = String(r[0] == null ? '' : r[0]).trim();
+    if (!orderId) issues.push('缺少訂單編號');
+    if (!String(r[1] == null ? '' : r[1]).trim()) issues.push('缺少訂單類型');
+    if (r[2] === '' || r[2] == null || !Number.isFinite(amount) || amount <= 0) issues.push('核定金額空白或無效');
+    if (createdDay === null) issues.push('成立時間空白或格式無效');
+    if (!r[7]) issues.push('核對時間空白');
+    paid.push({
+      row: i + 2,
+      orderId: orderId,
+      orderType: String(r[1] == null ? '' : r[1]),
+      amount: Number.isFinite(amount) ? amount : null,
+      createdAt: r[3] instanceof Date
+        ? Utilities.formatDate(r[3], 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss')
+        : String(r[3] == null ? '' : r[3]),
+      deadline: r[4] instanceof Date
+        ? Utilities.formatDate(r[4], 'Asia/Taipei', 'yyyy-MM-dd')
+        : String(r[4] == null ? '' : r[4]),
+      lastFive: String(r[6] == null ? '' : r[6]),
+      checkedAt: r[7] instanceof Date
+        ? Utilities.formatDate(r[7], 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss')
+        : String(r[7] == null ? '' : r[7]),
+      note: String(r[8] == null ? '' : r[8]),
+      issues: issues
+    });
+  });
+
+  const counts = {};
+  paid.forEach(x => {
+    if (x.orderId) counts[x.orderId] = (counts[x.orderId] || 0) + 1;
+  });
+  paid.forEach(x => {
+    if (x.orderId && counts[x.orderId] > 1) x.issues.push('PAID 訂單編號重複（' + counts[x.orderId] + ' 筆）');
+  });
+
+  const issueCount = paid.filter(x => x.issues.length).length;
+  return {
+    ok: true,
+    spreadsheetName: ss.getName(),
+    checkedAt: Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss'),
+    paidCount: paid.length,
+    issueCount: issueCount,
+    cleanCount: paid.length - issueCount,
+    records: paid
+  };
+}
+
+function sjbr_showPaidAudit() {
+  sjbr_prodSpreadsheet_();
+  const html = HtmlService.createHtmlOutputFromFile('PaidAudit')
+    .setWidth(980).setHeight(720);
+  SpreadsheetApp.getUi().showModalDialog(html, 'PAID 已付款資料唯讀檢查');
 }
