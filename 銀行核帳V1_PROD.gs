@@ -210,7 +210,7 @@ function sjbr_getMatches_(ss, transactions) {
     const candidates = [];
     const paidMatches = [];
     const txDay = sjbr_dayNumber_(tx.date);
-    const txDateTimeKey = Utilities.formatDate(tx.date, 'Asia/Taipei', 'MM/dd') + '-' + String(tx.time).slice(0,5);
+    const txDateKey = Utilities.formatDate(tx.date, 'Asia/Taipei', 'MM/dd');
     entries.forEach((r, i) => {
       const status = String(r[5] == null ? '' : r[5]).trim().toUpperCase();
       const approved = Number(r[2]);
@@ -218,7 +218,7 @@ function sjbr_getMatches_(ss, transactions) {
       if (status === 'PAID') {
         const accountLast4 = String(r[6] == null ? '' : r[6]).replace(/\D/g, '').slice(-4);
         const checkedAt = sjbr_checkedAtKey_(r[7]);
-        if (accountLast4 && accountLast4 === String(tx.accountLast4 || '') && checkedAt && checkedAt === txDateTimeKey) {
+        if (accountLast4 && accountLast4 === String(tx.accountLast4 || '') && checkedAt && checkedAt.slice(0, 5) === txDateKey) {
           paidMatches.push({
             ledgerRow:i + 2, orderId:String(r[0]), orderType:String(r[1]),
             approved:approved, accountLast4:accountLast4, checkedAt:checkedAt,
