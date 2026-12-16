@@ -152,10 +152,11 @@ function sjbr_parseBankTxt_(txt) {
       const summary = tokens.slice(1, money.length ? tokens.indexOf(money[0]) : refIndex).map(t => t.v).join(' ');
       const ticket = refIndex >= 0 ? tokens[refIndex].v : tokens[accountIndex].v;
       const accountToken = accountIndex >= 0 ? tokens[accountIndex].v : ticket;
-      const accountDigits = accountToken.match(/^\d{4}/);
-      const accountLast4 = accountDigits
-        ? accountDigits[0]
-        : String(accountToken).replace(/\D/g, '').slice(-4);
+      // 純數字帳號（例如 0057589502051600）取末四碼；
+      // 人工註記格式（例如 2371陳桂英１２）取開頭四碼，忽略姓名與後綴註記。
+      const accountLast4 = /^\d+$/.test(String(accountToken))
+        ? String(accountToken).slice(-4)
+        : ((String(accountToken).match(/^\d{4}/) || [])[0] || '');
       const amount = Number(income.v.replace(/,/g, ''));
       const balanceValue = Number(balance.v.replace(/,/g, ''));
       if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(balanceValue)) throw new Error('金額數值無效');
