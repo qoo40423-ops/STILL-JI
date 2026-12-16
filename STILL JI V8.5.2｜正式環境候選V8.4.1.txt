@@ -1237,3 +1237,78 @@ function sjCheckTransferReport_(p,callback) {
       .setMimeType(ContentService.MimeType.JAVASCRIPT);
   return json_(result);
 }
+
+
+/* =========================================================
+ * STILL JI 管理選單｜PAID 資料唯讀檢查
+ * 只讀取正式「付款管理」；不建立工作表、不修改訂單或付款狀態。
+ * ========================================================= */
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('STILL JI 管理')
+    .addItem('PAID 資料檢查（唯讀）', 'sjPaidAuditReadOnly')
+    .addToUi();
+}
+
+function sjPaidAuditReadOnly() {
+  const ss = productionSpreadsheet_();
+  const sheet = paymentLedger_(ss, false);
+  const lastRow = sheet.getLastRow();
+  const rows = lastRow > 1
+    ? sheet.getRange(2, 1, lastRow - 1, PAY_HEADERS_.length).getValues()
+    : [];
+  const paid = [];
+  rows.forEach((r, i) => {
+    if (String(r[5] || '').trim().toUpperCase() !== 'PAID') return;
+    const orderId = String(r[0] || '').trim();
+    const amount = Number(r[2]);
+    const createdAt = r[3];
+    const checkedAt = r[7];
+    const issues = [];
+    if (!orderId) issues.push('缺少訂單編號');
+    if (!String(r[1] || '').trim()) issues.push('缺少訂單類型');
+    if (r[2] === '' || r[2] == null || !Number.isFinite(amount) || amount <= 0) issues.push('核定金額空白或無效');
+    if (!(createdAt instanceof Date) || isNaN(createdAt.getTime())) issues.push('成立時間空白或格式無效');
+    if (!checkedAt) issues.push('核對時間空白');
+    paid.push({
+      row: i + 2,
+      orderId: orderId,
+      orderType: String(r[1] || ''),
+      amount: Number.isFinite(amount) ? amount : null,
+      createdAt: createdAt instanceof Date
+        ? Utilities.formatDate(createdAt, 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss')
+        : String(createdAt || ''),
+      checkedAt: checkedAt instanceof Date
+        ? Utilities.formatDate(checkedAt, 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss')
+        : String(checkedAt || ''),
+      issues: issues
+    });
+  });
+  const idCounts = {};
+  paid.forEach(x => { if (x.orderId) idCounts[x.orderId] = (idCounts[x.orderId] || 0) + 1; });
+  paid.forEach(x => {
+    if (x.orderId && idCounts[x.orderId] > 1) x.issues.push('PAID 訂單編號重複（' + idCounts[x.orderId] + ' 筆）');
+  });
+  const issueCount = paid.filter(x => x.issues.length).length;
+  const detail = paid.map(x =>
+    '第 ' + x.row + ' 列｜' + (x.orderId || '無訂單編號') +
+    '｜' + (x.orderType || '無類型') +
+    '｜' + (x.amount == null ? '金額無效' : x.amount.toLocaleString('zh-TW') + ' 元') +
+    '｜' + (x.issues.length ? '需留意：' + x.issues.join('、') : '欄位正常')
+  );
+  const report = [
+    'PAID 唯讀檢查完成',
+    '正式試算表：' + ss.getName(),
+    'PAID 總筆數：' + paid.length,
+    '欄位檢查正常：' + (paid.length - issueCount),
+    '需留意：' + issueCount,
+    '',
+    '逐筆結果：',
+    detail.length ? detail.join('\n') : '目前沒有 PAID 記錄。',
+    '',
+    '本次僅讀取付款管理，沒有修改或新增任何資料。'
+  ].join('\n');
+  Logger.log(report);
+  SpreadsheetApp.getUi().alert('PAID 資料檢查（唯讀）', report.slice(0, 9000), SpreadsheetApp.getUi().ButtonSet.OK);
+  return {paidCount: paid.length, issueCount: issueCount, records: paid};
+}
