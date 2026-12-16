@@ -170,7 +170,7 @@ function sjbr_parseBankTxt_(txt) {
         ticketLast4:accountLast4, accountLast4:accountLast4, bank:bankToken, sourceLine:index + 1
       });
     } catch (err) {
-      bad.push('第 ' + (index + 1) + ' 行：' + err.message);
+      bad.push('第 ' + (index + 1) + ' 行：' + err.message + '｜原始資料：' + trimmed);
     }
   });
   if (!rows.length) throw new Error('沒有成功解析任何入帳交易。' + (bad.length ? '\n' + bad.join('\n') : ''));
