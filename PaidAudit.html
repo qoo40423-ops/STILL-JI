@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body{font:14px Arial,sans-serif;color:#222;padding:16px}
+    .note{background:#f5f5f5;padding:12px;border-radius:8px;line-height:1.6}
+    .summary{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+    .metric{border:1px solid #ddd;border-radius:8px;padding:12px;min-width:120px}
+    .metric b{display:block;font-size:22px;margin-top:4px}
+    .bad{color:#b42318}
+    .good{color:#067647}
+    button{padding:9px 14px;cursor:pointer}
+    #status{white-space:pre-wrap;margin:12px 0}
+    table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}
+    th,td{border:1px solid #ddd;padding:7px;text-align:left;vertical-align:top}
+    th{background:#f5f5f5;position:sticky;top:0}
+    .scroll{max-height:450px;overflow:auto}
+    .muted{color:#666}
+  </style>
+</head>
+<body>
+  <h2>PAID 已付款資料唯讀檢查</h2>
+  <div class="note">
+    本功能只讀取正式試算表「付款管理」中付款狀態為 PAID 的資料，檢查訂單編號重複、訂單類型、核定金額、成立時間及核對時間。
+    <b>不會修改訂單、不會改變 PAID 狀態，也不會新增工作表。</b>
+  </div>
+  <p><button onclick="runAudit()">開始唯讀檢查</button></p>
+  <div id="status">尚未執行檢查。</div>
+  <div id="summary"></div>
+  <div class="scroll"><table id="records"></table></div>
+<script>
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function runAudit(){
+  document.getElementById('status').textContent='正在唯讀檢查正式資料……';
+  document.getElementById('summary').innerHTML='';
+  document.getElementById('records').innerHTML='';
+  google.script.run.withSuccessHandler(data=>{
+    document.getElementById('status').textContent='檢查完成｜'+esc(data.spreadsheetName)+'｜檢查時間：'+esc(data.checkedAt)+'\n本次只讀取付款管理，沒有寫入或修改任何資料。';
+    document.getElementById('summary').innerHTML=
+      '<div class="summary">'+
+      '<div class="metric">PAID 總筆數<b>'+data.paidCount+'</b></div>'+
+      '<div class="metric">欄位完整筆數<b class="good">'+data.cleanCount+'</b></div>'+
+      '<div class="metric">需留意筆數<b class="'+(data.issueCount?'bad':'good')+'">'+data.issueCount+'</b></div>'+
+      '</div>';
+    let out='<thead><tr><th>列號</th><th>訂單編號</th><th>類型</th><th>核定金額</th><th>成立時間</th><th>核對時間</th><th>檢查結果</th></tr></thead><tbody>';
+    data.records.forEach(r=>{
+      out+='<tr><td>'+r.row+'</td><td>'+esc(r.orderId)+'</td><td>'+esc(r.orderType)+'</td><td>'+ (r.amount==null?'':Number(r.amount).toLocaleString('zh-TW'))+'</td><td>'+esc(r.createdAt)+'</td><td>'+esc(r.checkedAt)+'</td><td class="'+(r.issues.length?'bad':'good')+'">'+(r.issues.length?r.issues.map(esc).join('<br>'):'欄位檢查正常')+'</td></tr>';
+    });
+    out+='</tbody>';
+    document.getElementById('records').innerHTML=out;
+  }).withFailureHandler(err=>{
+    document.getElementById('status').textContent='檢查失敗：'+(err.message||err)+'\n沒有執行任何資料寫入。';
+  }).sjbr_checkPaidRecordsReadOnly();
+}
+</script>
+</body>
+</html>
