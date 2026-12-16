@@ -45,7 +45,8 @@ function preview(){
   google.script.run.withSuccessHandler(data=>{
     previewData=data;document.getElementById('importBtn').disabled=false;
     status('解析成功：'+data.parsedCount+' 筆；候選配對 '+data.candidatePairs+' 組；重複交易 '+data.duplicateCount+' 筆。'+(data.bad.length?'\n未能安全辨識的行：\n'+data.bad.join('\n'):''));
-    renderPaidAudit(data.paidAudit);\n    render(data.transactions);
+    renderPaidAudit(data.paidAudit);
+    render(data.transactions);
   }).withFailureHandler(err=>{status('預覽失敗：'+(err.message||err));}).sjbr_previewBankTxt(rawText);
 }
 
