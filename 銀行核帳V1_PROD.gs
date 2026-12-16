@@ -185,7 +185,7 @@ function sjbr_checkedAtKey_(value) {
     return Utilities.formatDate(value, 'Asia/Taipei', 'MM/dd-HH:mm');
   }
   const s = String(value == null ? '' : value).trim();
-  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})[- ](\\d{1,2}):(\\d{2})$/);
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})[- ](\d{1,2}):(\d{2})$/);
   return m ? ('0' + Number(m[1])).slice(-2) + '/' + ('0' + Number(m[2])).slice(-2) + '-' +
     ('0' + Number(m[3])).slice(-2) + ':' + m[4] : '';
 }
@@ -207,7 +207,7 @@ function sjbr_getMatches_(ss, transactions) {
       const approved = Number(r[2]);
       if (!Number.isFinite(approved) || Math.round(approved * 100) !== Math.round(tx.income * 100)) return;
       if (status === 'PAID') {
-        const accountLast5 = String(r[6] == null ? '' : r[6]).replace(/\\D/g, '').slice(-5);
+        const accountLast5 = String(r[6] == null ? '' : r[6]).replace(/\D/g, '').slice(-5);
         const checkedAt = sjbr_checkedAtKey_(r[7]);
         if (accountLast5 && accountLast5 === String(tx.accountLast5 || '') && checkedAt && checkedAt === txDateTimeKey) {
           paidMatches.push({
