@@ -155,7 +155,7 @@ function sjbr_parseBankTxt_(txt) {
       rows.push({
         fingerprint:fingerprint, date:date, dateText:dateText, time:timeToken,
         summary:summary, income:amount, balance:balanceValue,
-        ticketLast4:ticket.slice(-4), accountLast5:ticket.slice(-5), bank:bankToken, sourceLine:index + 1
+        ticketLast4:ticket.slice(-4), accountLast4:ticket.slice(-4), bank:bankToken, sourceLine:index + 1
       });
     } catch (err) {
       bad.push('第 ' + (index + 1) + ' 行：' + err.message);
@@ -204,12 +204,12 @@ function sjbr_getMatches_(ss, transactions) {
       const approved = Number(r[2]);
       if (!Number.isFinite(approved) || Math.round(approved * 100) !== Math.round(tx.income * 100)) return;
       if (status === 'PAID') {
-        const accountLast5 = String(r[6] == null ? '' : r[6]).replace(/\D/g, '').slice(-5);
+        const accountLast4 = String(r[6] == null ? '' : r[6]).replace(/\D/g, '').slice(-4);
         const checkedAt = sjbr_checkedAtKey_(r[7]);
-        if (accountLast5 && accountLast5 === String(tx.accountLast5 || '') && checkedAt && checkedAt === txDateTimeKey) {
+        if (accountLast4 && accountLast4 === String(tx.accountLast4 || '') && checkedAt && checkedAt === txDateTimeKey) {
           paidMatches.push({
             ledgerRow:i + 2, orderId:String(r[0]), orderType:String(r[1]),
-            approved:approved, accountLast5:accountLast5, checkedAt:checkedAt,
+            approved:approved, accountLast4:accountLast4, checkedAt:checkedAt,
             status:'PAID'
           });
         }
@@ -245,7 +245,7 @@ function sjbr_previewBankTxt(txt) {
     date:x.transaction.dateText, time:x.transaction.time, amount:x.transaction.income,
     summary:x.transaction.summary, duplicate:existing.has(x.transaction.fingerprint),
     candidates:x.candidates.map(c => ({orderId:c.orderId, orderType:c.orderType, approved:c.approved, createdAt:c.createdAt, dayDiff:c.dayDiff})),
-    paidMatches:x.paidMatches.map(p => ({orderId:p.orderId, orderType:p.orderType, approved:p.approved, accountLast5:p.accountLast5, checkedAt:p.checkedAt, status:p.status}))
+    paidMatches:x.paidMatches.map(p => ({orderId:p.orderId, orderType:p.orderType, approved:p.approved, accountLast4:p.accountLast4, checkedAt:p.checkedAt, status:p.status}))
   }));
   const paidAudit = sjbr_checkPaidRecordsReadOnly();
   return {transactions:result, paidAudit:paidAudit, bad:parsed.bad, parsedCount:parsed.rows.length,
