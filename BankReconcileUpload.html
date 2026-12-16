@@ -18,8 +18,8 @@
 <body>
   <h2>台企銀帳戶明細 TXT｜正式環境</h2>
   <div class="note">
-    只讀取「收入金額」，比對「付款管理」中 UNPAID 訂單：金額完全相同、交易日期與成立日期相差 0～3 天。<br>
-    匯入及比對不會自動標記已付款；只有逐筆按下「人工確認入帳」才會更新付款狀態。只會連線至 STILL JI 正式訂單管理表；匯入及比對不會自動標記已付款。
+    只讀取「收入金額」。UNPAID 訂單依核定金額完全相同列出候選，不限制下單後幾天匯款；PAID 訂單則以金額、帳號末四碼及核對日期時間比對（唯讀）。<br>
+    匯入及比對不會自動標記已付款；只有逐筆按下「人工確認入帳」才會更新 UNPAID 訂單付款狀態。只會連線至 STILL JI 正式訂單管理表。
   </div>
   <p><input type="file" id="file" accept=".txt,text/plain"></p>
   <button class="primary" onclick="preview()">預覽解析與比對</button>
@@ -44,7 +44,8 @@ function preview(){
   status('正在解析及比對……');
   google.script.run.withSuccessHandler(data=>{
     previewData=data;document.getElementById('importBtn').disabled=false;
-    status('解析成功：'+data.parsedCount+' 筆；候選配對 '+data.candidatePairs+' 組；重複交易 '+data.duplicateCount+' 筆。'+(data.bad.length?'\n未能安全辨識的行：\n'+data.bad.join('\n'):''));
+    const paidMatches = data.transactions.reduce((n,tx)=>n+(tx.paidMatches?tx.paidMatches.length:0),0);
+    status('解析成功：'+data.parsedCount+' 筆；UNPAID 候選配對 '+data.candidatePairs+' 組；PAID 唯讀對應 '+paidMatches+' 筆；重複交易 '+data.duplicateCount+' 筆。'+(data.bad.length?'\n未能安全辨識的行：\n'+data.bad.join('\n'):''));
     renderPaidAudit(data.paidAudit);
     render(data.transactions);
   }).withFailureHandler(err=>{status('預覽失敗：'+(err.message||err));}).sjbr_previewBankTxt(rawText);
@@ -69,7 +70,7 @@ function render(items, allowConfirm){
     const div=document.createElement('div');div.className='item';
     let inner='<b>'+esc(tx.date+' '+tx.time)+'｜收入 '+Number(tx.amount).toLocaleString('zh-TW')+' 元</b>';
     inner+='<div class="muted">'+esc(tx.summary)+'｜'+(tx.duplicate?'已匯入（重複）':'尚未匯入')+'</div>';
-    if(!tx.candidates.length && !(tx.paidMatches&&tx.paidMatches.length)) inner+='<p class="warn">沒有符合條件的 UNPAID／PAID 訂單。</p>';
+    if(!tx.candidates.length && !(tx.paidMatches&&tx.paidMatches.length)) inner+='<p class="warn">目前沒有找到符合比對條件的 UNPAID 候選或 PAID 對應。</p>';
     if(tx.paidMatches&&tx.paidMatches.length){
       tx.paidMatches.forEach(p=>{
         inner+='<div class="item"><b>已對應 PAID 訂單（唯讀，不需再次確認）</b><p>訂單：<b>'+esc(p.orderId)+'</b>（'+esc(p.orderType)+'）｜金額 '+Number(p.approved).toLocaleString('zh-TW')+' 元</p><p>帳號末四碼：'+esc(p.accountLast4)+'｜核對時間：'+esc(p.checkedAt)+'</p></div>';
