@@ -25,7 +25,9 @@
   <button class="primary" onclick="preview()">預覽解析與比對</button>
   <button id="importBtn" onclick="doImport()" disabled>確認匯入正式系統</button>
   <div id="status"></div>
-  <div id="paidAudit"></div>\n  <div id="results"></div>
+  <div id="paidAudit"></div>
+  <div id="parseIssues"></div>
+  <div id="results"></div>
 <script>
 let rawText = '';
 let previewData = null;
@@ -45,8 +47,9 @@ function preview(){
   google.script.run.withSuccessHandler(data=>{
     previewData=data;document.getElementById('importBtn').disabled=false;
     const paidMatches = data.transactions.reduce((n,tx)=>n+(tx.paidMatches?tx.paidMatches.length:0),0);
-    status('解析成功：'+data.parsedCount+' 筆；UNPAID 候選配對 '+data.candidatePairs+' 組；PAID 唯讀對應 '+paidMatches+' 筆；重複交易 '+data.duplicateCount+' 筆。'+(data.bad.length?'\n未能安全辨識的行：\n'+data.bad.join('\n'):''));
+    status('解析成功：'+data.parsedCount+' 筆；UNPAID 候選配對 '+data.candidatePairs+' 組；PAID 唯讀對應 '+paidMatches+' 筆；重複交易 '+data.duplicateCount+' 筆。');
     renderPaidAudit(data.paidAudit);
+    renderParseIssues(data.bad||[]);
     render(data.transactions);
   }).withFailureHandler(err=>{status('預覽失敗：'+(err.message||err));}).sjbr_previewBankTxt(rawText);
 }
@@ -64,25 +67,43 @@ function renderPaidAudit(a){
   html+='</div>';root.innerHTML=html;
 }
 
+function renderParseIssues(items){
+  const root=document.getElementById('parseIssues');
+  if(!items.length){root.innerHTML='';return;}
+  root.innerHTML='<div class="item"><h3>未能安全辨識的銀行明細（'+items.length+' 行）</h3>'+
+    items.map(x=>'<p class="warn">'+esc(x)+'</p>').join('')+'</div>';
+}
+
 function render(items, allowConfirm){
   const root=document.getElementById('results');root.innerHTML='';
-  items.forEach(tx=>{
+  const success=items.filter(tx=>(tx.paidMatches&&tx.paidMatches.length)||(tx.candidates&&tx.candidates.length));
+  const unmatched=items.filter(tx=>!(tx.paidMatches&&tx.paidMatches.length)&&!(tx.candidates&&tx.candidates.length));
+  function renderTransaction(tx, mode){
     const div=document.createElement('div');div.className='item';
     let inner='<b>'+esc(tx.date+' '+tx.time)+'｜收入 '+Number(tx.amount).toLocaleString('zh-TW')+' 元</b>';
     inner+='<div class="muted">'+esc(tx.summary)+'｜'+(tx.duplicate?'已匯入（重複）':'尚未匯入')+'</div>';
-    if(!tx.candidates.length && !(tx.paidMatches&&tx.paidMatches.length)) inner+='<p class="warn">目前沒有找到符合比對條件的 UNPAID 候選或 PAID 對應。</p>';
     if(tx.paidMatches&&tx.paidMatches.length){
       tx.paidMatches.forEach(p=>{
-        inner+='<div class="item"><b>已對應 PAID 訂單（唯讀，不需再次確認）</b><p>訂單：<b>'+esc(p.orderId)+'</b>（'+esc(p.orderType)+'）｜金額 '+Number(p.approved).toLocaleString('zh-TW')+' 元</p><p>帳號末四碼：'+esc(p.accountLast4)+'｜核對時間：'+esc(p.checkedAt)+'</p></div>';
+        inner+='<div class="item"><b>已核對成功｜PAID（唯讀）</b><p>訂單：<b>'+esc(p.orderId)+'</b>（'+esc(p.orderType)+'）｜金額 '+Number(p.approved).toLocaleString('zh-TW')+' 元</p><p>帳號末四碼：'+esc(p.accountLast4)+'｜核對時間：'+esc(p.checkedAt)+'</p></div>';
       });
     }
-    tx.candidates.forEach(c=>{
-      inner+='<p>候選訂單：<b>'+esc(c.orderId)+'</b>（'+esc(c.orderType)+'）｜成立 '+esc(c.createdAt)+'｜相差 '+c.dayDiff+' 天</p>';
-      if(allowConfirm) inner+='<button class="confirm" data-fp="'+esc(tx.fingerprint)+'" data-order="'+esc(c.orderId)+'">人工確認入帳</button>';
-      else if(!tx.duplicate) inner+='<span class="muted">匯入後可逐筆人工確認</span>';
-    });
+    if(tx.candidates&&tx.candidates.length){
+      tx.candidates.forEach(c=>{
+        inner+='<div class="item"><b>找到 UNPAID 候選資料（尚待人工確認）</b><p>候選訂單：<b>'+esc(c.orderId)+'</b>（'+esc(c.orderType)+'）｜成立 '+esc(c.createdAt)+'｜相差 '+c.dayDiff+' 天</p>';
+        if(allowConfirm) inner+='<button class="confirm" data-fp="'+esc(tx.fingerprint)+'" data-order="'+esc(c.orderId)+'">人工確認入帳</button>';
+        else if(!tx.duplicate) inner+='<span class="muted">匯入後可逐筆人工確認</span>';
+        inner+='</div>';
+      });
+    }
+    if(mode==='unmatched') inner+='<p class="warn">未比對到資料：目前沒有符合條件的 UNPAID 候選或 PAID 訂單。</p>';
     div.innerHTML=inner;root.appendChild(div);
-  });
+  }
+  const heading1=document.createElement('h3');heading1.textContent='已核對成功／已找到候選資料（'+success.length+' 筆）';root.appendChild(heading1);
+  if(!success.length){const p=document.createElement('p');p.textContent='目前沒有成功對應或候選資料。';root.appendChild(p);}
+  success.forEach(tx=>renderTransaction(tx,'matched'));
+  const heading2=document.createElement('h3');heading2.textContent='未比對到資料（'+unmatched.length+' 筆）';root.appendChild(heading2);
+  if(!unmatched.length){const p=document.createElement('p');p.textContent='全部交易都有找到對應資料或候選資料。';root.appendChild(p);}
+  unmatched.forEach(tx=>renderTransaction(tx,'unmatched'));
   root.querySelectorAll('button.confirm').forEach(btn=>{
     btn.addEventListener('click',()=>confirmMatch(btn.dataset.fp,btn.dataset.order,btn));
   });
