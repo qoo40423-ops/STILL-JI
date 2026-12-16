@@ -36,8 +36,8 @@ function sjbr_installOpenTrigger() {
   if (!exists) {
     ScriptApp.newTrigger('sjbr_onOpen').forSpreadsheet(ss).onOpen().create();
   }
-  SpreadsheetApp.getUi().alert('銀行核帳選單觸發器已設定。請重新整理正式試算表。');
-  return {ok:true, triggerExists:true};
+  Logger.log('銀行核帳選單觸發器已設定。請重新整理正式試算表。');
+  return {ok:true, triggerExists:true, spreadsheetName:ss.getName(), spreadsheetId:ss.getId()};
 }
 
 function sjbr_prodSpreadsheet_() {
@@ -84,8 +84,10 @@ function sjbr_testPreflight() {
   const unpaid = ledger.getLastRow() > 1
     ? ledger.getRange(2, 1, ledger.getLastRow() - 1, SJBR_PAYMENT_HEADERS_.length).getValues().filter(r => String(r[5]) === 'UNPAID').length
     : 0;
-  const msg = '正式環境連線檢查通過。\n付款管理待付款筆數：' + unpaid +
-    '\n已連線正式試算表；本檢查不會修改付款資料。';
+  const paidAudit = sjbr_checkPaidRecordsReadOnly();
+  const msg = '正式環境連線檢查通過。\\n付款管理待付款筆數：' + unpaid +
+    '\\nPAID 訂單：' + paidAudit.paidCount + ' 筆；異常：' + paidAudit.issueCount + ' 筆。' +
+    '\\n已連線正式試算表；本檢查不會修改付款資料。';
   Logger.log(msg);
   SpreadsheetApp.getUi().alert(msg);
   return {ok:true, unpaid:unpaid, paidAudit:paidAudit};
