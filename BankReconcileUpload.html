@@ -57,7 +57,7 @@ function render(items, allowConfirm){
     if(!tx.candidates.length) inner+='<p class="warn">沒有符合條件的 UNPAID 訂單。</p>';
     tx.candidates.forEach(c=>{
       inner+='<p>候選訂單：<b>'+esc(c.orderId)+'</b>（'+esc(c.orderType)+'）｜成立 '+esc(c.createdAt)+'｜相差 '+c.dayDiff+' 天</p>';
-      if(allowConfirm && !tx.duplicate) inner+='<button class="confirm" data-fp="'+esc(tx.fingerprint)+'" data-order="'+esc(c.orderId)+'">人工確認入帳</button>';
+      if(allowConfirm) inner+='<button class="confirm" data-fp="'+esc(tx.fingerprint)+'" data-order="'+esc(c.orderId)+'">人工確認入帳</button>';
       else if(!tx.duplicate) inner+='<span class="muted">匯入後可逐筆人工確認</span>';
     });
     div.innerHTML=inner;root.appendChild(div);
