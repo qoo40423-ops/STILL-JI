@@ -30,7 +30,7 @@ function sjbr_prodSpreadsheet_() {
     throw new Error('安全停止：找不到正式訂單工作表；未進行任何寫入');
   }
   const ledger = ss.getSheetByName(SJBR_PAYMENT_SHEET_);
-  if (!ledger) throw new Error('安全停止：正式試算表缺少「付款管理」工作表；請先確認 TEST 資料，不會自動建立付款管理表');
+  if (!ledger) throw new Error('安全停止：正式試算表缺少「付款管理」工作表；請確認正式資料；不會自動建立付款管理表');
   const actual = ledger.getRange(1, 1, 1, SJBR_PAYMENT_HEADERS_.length).getDisplayValues()[0];
   if (JSON.stringify(actual) !== JSON.stringify(SJBR_PAYMENT_HEADERS_)) {
     throw new Error('安全停止：「付款管理」欄位與預期不符；未進行任何寫入');
