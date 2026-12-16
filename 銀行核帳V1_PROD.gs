@@ -198,9 +198,6 @@ function sjbr_getMatches_(ss, transactions) {
     const candidates = [];
     const paidMatches = [];
     const txDay = sjbr_dayNumber_(tx.date);
-    const txCheckedAt = sjbr_checkedAtKey_(tx.date instanceof Date
-      ? new Date(tx.date.getFullYear(), tx.date.getMonth(), tx.date.getDate(), Number(String(tx.time).slice(0,2)), Number(String(tx.time).slice(3,5)))
-      : '');
     const txDateTimeKey = Utilities.formatDate(tx.date, 'Asia/Taipei', 'MM/dd') + '-' + String(tx.time).slice(0,5);
     entries.forEach((r, i) => {
       const status = String(r[5] == null ? '' : r[5]).trim().toUpperCase();
