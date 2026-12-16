@@ -120,8 +120,14 @@ function sjbr_parseBankTxt_(txt) {
       const bankToken = tokens[tokens.length - 2].v;
       if (!/^\d{2}:\d{2}:\d{2}$/.test(timeToken)) throw new Error('交易時間格式不符');
       if (!/^\d{3}$/.test(bankToken)) throw new Error('收付行欄位格式不符');
+      // 帳號欄可能是純數字，也可能是「2371陳桂英１２」這種人工查帳格式。
+      // 先定位帳號欄開頭四碼，避免把姓名及尾端人工註記算進帳號。
       const refIndex = tokens.map(t => t.v).lastIndexOf(tokens.slice(0, -2).reverse().find(t => /^\d{12,20}$/.test(t.v))?.v);
-      if (refIndex < 0) throw new Error('找不到票據號碼欄位');
+      const accountIndex = tokens.findIndex((t, i) =>
+        i > 0 && i < tokens.length - 2 && /^\d{4}/.test(t.v) &&
+        !/^\d{1,3}(?:,\d{3})*\.\d{2}$/.test(t.v)
+      );
+      if (refIndex < 0 && accountIndex < 0) throw new Error('找不到帳號／票據號碼欄位');
       const money = tokens.slice(1, refIndex).filter(t => /^\d{1,3}(?:,\d{3})*\.\d{2}$/.test(t.v));
       if (money.length < 2) throw new Error('金額欄位不足，無法確認收入與餘額');
       const income = money.find(t => t.start >= incomeCol && t.start < balanceCol);
@@ -144,7 +150,12 @@ function sjbr_parseBankTxt_(txt) {
         throw new Error('日期無效');
       }
       const summary = tokens.slice(1, money.length ? tokens.indexOf(money[0]) : refIndex).map(t => t.v).join(' ');
-      const ticket = tokens[refIndex].v;
+      const ticket = refIndex >= 0 ? tokens[refIndex].v : tokens[accountIndex].v;
+      const accountToken = accountIndex >= 0 ? tokens[accountIndex].v : ticket;
+      const accountDigits = accountToken.match(/^\d{4}/);
+      const accountLast4 = accountDigits
+        ? accountDigits[0]
+        : String(accountToken).replace(/\D/g, '').slice(-4);
       const amount = Number(income.v.replace(/,/g, ''));
       const balanceValue = Number(balance.v.replace(/,/g, ''));
       if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(balanceValue)) throw new Error('金額數值無效');
@@ -155,7 +166,7 @@ function sjbr_parseBankTxt_(txt) {
       rows.push({
         fingerprint:fingerprint, date:date, dateText:dateText, time:timeToken,
         summary:summary, income:amount, balance:balanceValue,
-        ticketLast4:ticket.slice(-4), accountLast4:ticket.slice(-4), bank:bankToken, sourceLine:index + 1
+        ticketLast4:ticket.slice(-4), accountLast4:accountLast4, bank:bankToken, sourceLine:index + 1
       });
     } catch (err) {
       bad.push('第 ' + (index + 1) + ' 行：' + err.message);
@@ -219,7 +230,6 @@ function sjbr_getMatches_(ss, transactions) {
       const createdDay = sjbr_dayNumber_(r[3]);
       if (createdDay === null || txDay === null) return;
       const delta = Math.abs(txDay - createdDay);
-      if (delta > 3) return;
       candidates.push({
         ledgerRow:i + 2, orderId:String(r[0]), orderType:String(r[1]),
         approved:approved, createdAt:(r[3] instanceof Date)
@@ -277,7 +287,7 @@ function sjbr_importBankTxt(txt) {
         matchSheet.appendRow([tx.fingerprint, tx.date, tx.time, tx.income, '', '', '', '', '無符合訂單', '無候選', '']);
       } else {
         set.candidates.forEach(c => {
-          matchSheet.appendRow([tx.fingerprint, tx.date, tx.time, tx.income, c.orderId, c.orderType, c.approved, c.createdAt, '金額相同且日期在±3天內', '待人工核對', '']);
+          matchSheet.appendRow([tx.fingerprint, tx.date, tx.time, tx.income, c.orderId, c.orderType, c.approved, c.createdAt, '金額相同；不限制匯款天數', '待人工核對', '']);
           candidateCount++;
         });
       }
@@ -310,9 +320,6 @@ function sjbr_confirmBankPayment(fingerprint, orderId) {
     const candidate = matchRows.find(r => String(r[0]) === fingerprint && String(r[4]) === orderId);
     if (!candidate || String(candidate[9]) !== '待人工核對') throw new Error('找不到待人工核對的交易與訂單配對，或此配對已處理');
     if (Math.round(Number(candidate[3]) * 100) !== Math.round(Number(candidate[6]) * 100)) throw new Error('金額不再相符，停止確認');
-    const txDay = sjbr_dayNumber_(candidate[1]);
-    const orderDay = sjbr_dayNumber_(candidate[7]);
-    if (txDay === null || orderDay === null || Math.abs(txDay - orderDay) > 3) throw new Error('交易日期已不符合±3天規則，停止確認');
     const ledgerRows = ledger.getLastRow() > 1 ? ledger.getRange(2,1,ledger.getLastRow()-1,SJBR_PAYMENT_HEADERS_.length).getValues() : [];
     const orderMatches = [];
     ledgerRows.forEach((r,i) => { if (String(r[0]) === orderId) orderMatches.push(i + 2); });
@@ -326,9 +333,6 @@ function sjbr_confirmBankPayment(fingerprint, orderId) {
     if (!Number.isFinite(liveAmount) || !Number.isFinite(liveTxAmount) ||
         Math.round(liveAmount * 100) !== Math.round(liveTxAmount * 100)) {
       throw new Error('付款管理目前核定金額與銀行入帳金額不符，停止確認');
-    }
-    if (liveOrderDay === null || txDay === null || Math.abs(txDay - liveOrderDay) > 3) {
-      throw new Error('付款管理目前成立日期與銀行交易日期不符合±3天規則，停止確認');
     }
     const prior = audit.getLastRow() > 1 ? audit.getRange(2,1,audit.getLastRow()-1,SJBR_AUDIT_HEADERS_.length).getValues() : [];
     if (prior.some(r => String(r[2]) === fingerprint && String(r[1]) === '人工確認已入帳')) throw new Error('這筆銀行交易已被使用，禁止重複核帳');
