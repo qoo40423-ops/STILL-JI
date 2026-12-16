@@ -69,7 +69,12 @@ function render(items, allowConfirm){
     const div=document.createElement('div');div.className='item';
     let inner='<b>'+esc(tx.date+' '+tx.time)+'｜收入 '+Number(tx.amount).toLocaleString('zh-TW')+' 元</b>';
     inner+='<div class="muted">'+esc(tx.summary)+'｜'+(tx.duplicate?'已匯入（重複）':'尚未匯入')+'</div>';
-    if(!tx.candidates.length) inner+='<p class="warn">沒有符合條件的 UNPAID 訂單。</p>';
+    if(!tx.candidates.length && !(tx.paidMatches&&tx.paidMatches.length)) inner+='<p class="warn">沒有符合條件的 UNPAID／PAID 訂單。</p>';
+    if(tx.paidMatches&&tx.paidMatches.length){
+      tx.paidMatches.forEach(p=>{
+        inner+='<div class="item"><b>已對應 PAID 訂單（唯讀，不需再次確認）</b><p>訂單：<b>'+esc(p.orderId)+'</b>（'+esc(p.orderType)+'）｜金額 '+Number(p.approved).toLocaleString('zh-TW')+' 元</p><p>帳號末五碼：'+esc(p.accountLast5)+'｜核對時間：'+esc(p.checkedAt)+'</p></div>';
+      });
+    }
     tx.candidates.forEach(c=>{
       inner+='<p>候選訂單：<b>'+esc(c.orderId)+'</b>（'+esc(c.orderType)+'）｜成立 '+esc(c.createdAt)+'｜相差 '+c.dayDiff+' 天</p>';
       if(allowConfirm) inner+='<button class="confirm" data-fp="'+esc(tx.fingerprint)+'" data-order="'+esc(c.orderId)+'">人工確認入帳</button>';
