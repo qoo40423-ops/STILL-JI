@@ -166,7 +166,7 @@ function sjbr_parseBankTxt_(txt) {
       rows.push({
         fingerprint:fingerprint, date:date, dateText:dateText, time:timeToken,
         summary:summary, income:amount, balance:balanceValue,
-        ticketLast4:ticket.slice(-4), accountLast4:accountLast4, bank:bankToken, sourceLine:index + 1
+        ticketLast4:accountLast4, accountLast4:accountLast4, bank:bankToken, sourceLine:index + 1
       });
     } catch (err) {
       bad.push('第 ' + (index + 1) + ' 行：' + err.message);
@@ -328,7 +328,6 @@ function sjbr_confirmBankPayment(fingerprint, orderId) {
     const row = ledger.getRange(ledgerRow,1,1,SJBR_PAYMENT_HEADERS_.length).getValues()[0];
     if (String(row[5]) !== 'UNPAID') throw new Error('訂單目前不是 UNPAID；可能已付款或已過期，停止確認');
     const liveAmount = Number(row[2]);
-    const liveOrderDay = sjbr_dayNumber_(row[3]);
     const liveTxAmount = Number(tx[4]);
     if (!Number.isFinite(liveAmount) || !Number.isFinite(liveTxAmount) ||
         Math.round(liveAmount * 100) !== Math.round(liveTxAmount * 100)) {
