@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body{font:14px Arial,sans-serif;color:#222;padding:16px}
+    .note{background:#f5f5f5;padding:12px;border-radius:8px;line-height:1.6}
+    button{padding:9px 14px;margin:6px 6px 6px 0;cursor:pointer}
+    button.primary{background:#1f6feb;color:#fff;border:0;border-radius:5px}
+    button.confirm{background:#fff;border:1px solid #b42318;color:#b42318;border-radius:5px}
+    #status{white-space:pre-wrap;margin:12px 0;color:#333}
+    .item{border:1px solid #ddd;border-radius:8px;padding:10px;margin:10px 0}
+    .muted{color:#666;font-size:12px}
+    .warn{color:#9a3412}
+    input{margin:10px 0}
+  </style>
+</head>
+<body>
+  <h2>台企銀帳戶明細 TXT｜TEST</h2>
+  <div class="note">
+    只讀取「收入金額」，比對「付款管理」中 UNPAID 訂單：金額完全相同、交易日期與成立日期相差 0～3 天。<br>
+    匯入及比對不會自動標記已付款；只有逐筆按下「人工確認入帳」才會更新付款狀態。正式資料不會被連線或修改。
+  </div>
+  <p><input type="file" id="file" accept=".txt,text/plain"></p>
+  <button class="primary" onclick="preview()">預覽解析與比對</button>
+  <button id="importBtn" onclick="doImport()" disabled>確認匯入 TEST</button>
+  <div id="status"></div>
+  <div id="results"></div>
+<script>
+let rawText = '';
+let previewData = null;
+function status(s){document.getElementById('status').textContent=s;}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+document.getElementById('file').addEventListener('change',e=>{
+  previewData=null;document.getElementById('importBtn').disabled=true;
+  const f=e.target.files[0];if(!f){rawText='';return;}
+  const reader=new FileReader();
+  reader.onload=()=>{rawText=String(reader.result||'');status('已讀取檔案：'+f.name+'（'+rawText.length+' 字元）');};
+  reader.onerror=()=>status('檔案讀取失敗，請重新選擇。');
+  reader.readAsText(f,'UTF-8');
+});
+function preview(){
+  if(!rawText){status('請先選擇 TXT 檔案。');return;}
+  status('正在解析及比對……');
+  google.script.run.withSuccessHandler(data=>{
+    previewData=data;document.getElementById('importBtn').disabled=false;
+    status('解析成功：'+data.parsedCount+' 筆；候選配對 '+data.candidatePairs+' 組；重複交易 '+data.duplicateCount+' 筆。'+(data.bad.length?'\n未能安全辨識的行：\n'+data.bad.join('\n'):''));
+    render(data.transactions);
+  }).withFailureHandler(err=>{status('預覽失敗：'+(err.message||err));}).sjbr_previewBankTxt(rawText);
+}
+function render(items){
+  const root=document.getElementById('results');root.innerHTML='';
+  items.forEach(tx=>{
+    const div=document.createElement('div');div.className='item';
+    let inner='<b>'+esc(tx.date+' '+tx.time)+'｜收入 '+Number(tx.amount).toLocaleString('zh-TW')+' 元</b>';
+    inner+='<div class="muted">'+esc(tx.summary)+'｜'+(tx.duplicate?'已匯入（重複）':'尚未匯入')+'</div>';
+    if(!tx.candidates.length) inner+='<p class="warn">沒有符合條件的 UNPAID 訂單。</p>';
+    tx.candidates.forEach(c=>{
+      inner+='<p>候選訂單：<b>'+esc(c.orderId)+'</b>（'+esc(c.orderType)+'）｜成立 '+esc(c.createdAt)+'｜相差 '+c.dayDiff+' 天</p>';
+      if(!tx.duplicate) inner+='<button class="confirm" disabled title="請先匯入後再人工核帳">匯入後可人工確認</button>';
+    });
+    div.innerHTML=inner;root.appendChild(div);
+  });
+}
+function doImport(){
+  if(!previewData||!rawText)return;
+  if(!confirm('確定將這份 TXT 匯入 TEST 試算表？\n只新增銀行交易及候選紀錄，不會自動改成已付款。'))return;
+  document.getElementById('importBtn').disabled=true;status('正在匯入 TEST……');
+  google.script.run.withSuccessHandler(r=>{
+    status('匯入完成。新增 '+r.imported+' 筆；略過重複 '+r.skipped+' 筆；候選配對 '+r.candidatePairs+' 組。'+(r.bad.length?'\n未安全辨識行：\n'+r.bad.join('\n'):'')+'\n請至「銀行核帳候選」工作表逐筆核對。');
+  }).withFailureHandler(err=>{status('匯入失敗：'+(err.message||err));document.getElementById('importBtn').disabled=false;}).sjbr_importBankTxt(rawText);
+}
+</script>
+</body>
+</html>
