@@ -22,11 +22,10 @@
   <h2>台企銀帳戶明細 TXT｜正式環境</h2>
   <div class="note">
     只讀取「收入金額」。UNPAID 訂單依核定金額完全相同列出候選，不限制下單後幾天匯款；PAID 訂單以金額、帳號末四碼及核對日期比對，時間僅供參考（唯讀）。<br>
-    匯入及比對不會自動標記已付款；只有逐筆按下「人工確認入帳」才會更新 UNPAID 訂單付款狀態。只會連線至 STILL JI 正式訂單管理表。
+    本畫面僅供人工查帳與資料比對，正式付款資料採唯讀；不會匯入銀行明細、不會寫入正式資料，也不會變更任何訂單付款狀態。
   </div>
   <p><input type="file" id="file" accept=".txt,text/plain"></p>
   <button class="primary" onclick="preview()">預覽解析與比對</button>
-  <button id="importBtn" onclick="doImport()" disabled>確認匯入正式系統</button>
   <div id="status"></div>
   <div class="filter-bar"><label for="resultFilter">顯示資料：</label><select id="resultFilter" onchange="applyResultFilter()"><option value="all">全部資料</option><option value="matched">核對到的資料</option><option value="unmatched">核對不到的資料</option></select></div>
   <div id="paidAudit"></div>
@@ -35,11 +34,10 @@
 <script>
 let rawText = '';
 let previewData = null;
-let allowManualConfirm = false;
 function status(s){document.getElementById('status').textContent=s;}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 document.getElementById('file').addEventListener('change',e=>{
-  previewData=null;document.getElementById('importBtn').disabled=true;
+  previewData=null;
   const f=e.target.files[0];if(!f){rawText='';return;}
   const reader=new FileReader();
   reader.onload=()=>{rawText=String(reader.result||'');status('已讀取檔案：'+f.name+'（'+rawText.length+' 字元）');};
@@ -50,7 +48,7 @@ function preview(){
   if(!rawText){status('請先選擇 TXT 檔案。');return;}
   status('正在解析及比對……');
   google.script.run.withSuccessHandler(data=>{
-    previewData=data;allowManualConfirm=false;document.getElementById('importBtn').disabled=false;
+    previewData=data;
     const paidMatches = data.transactions.reduce((n,tx)=>n+(tx.paidMatches?tx.paidMatches.length:0),0);
     status('解析成功：'+data.parsedCount+' 筆；UNPAID 候選配對 '+data.candidatePairs+' 組；PAID 唯讀對應 '+paidMatches+' 筆；重複交易 '+data.duplicateCount+' 筆。');
     renderPaidAudit(data.paidAudit);
@@ -80,10 +78,10 @@ function renderParseIssues(items){
 }
 
 function applyResultFilter(){
-  if(previewData) render(previewData.transactions,allowManualConfirm);
+  if(previewData) render(previewData.transactions);
 }
 
-function render(items, allowConfirm){
+function render(items){
   const root=document.getElementById('results');root.innerHTML='';
   const filter=document.getElementById('resultFilter').value;
   const success=items.filter(tx=>(tx.paidMatches&&tx.paidMatches.length)||(tx.candidates&&tx.candidates.length));
@@ -91,7 +89,7 @@ function render(items, allowConfirm){
   function renderTransaction(tx, mode){
     const div=document.createElement('div');div.className='item';
     let inner='<b>'+esc(tx.date+' '+tx.time)+'｜收入 '+Number(tx.amount).toLocaleString('zh-TW')+' 元</b>';
-    inner+='<div class="muted">'+esc(tx.summary)+'｜'+(tx.duplicate?'已匯入（重複）':'尚未匯入')+'</div>';
+    if(tx.memo) inner+='<div class="muted">備註：'+esc(tx.memo)+'</div>';
     if(tx.paidMatches&&tx.paidMatches.length){
       tx.paidMatches.forEach(p=>{
         inner+='<div class="item"><b>已核對成功｜PAID（唯讀）</b><p>訂單：<b>'+esc(p.orderId)+'</b>（'+esc(p.orderType)+'）｜金額 '+Number(p.approved).toLocaleString('zh-TW')+' 元</p><p>帳號末四碼：'+esc(p.accountLast4)+'｜核對時間：'+esc(p.checkedAt)+'</p></div>';
@@ -100,8 +98,6 @@ function render(items, allowConfirm){
     if(tx.candidates&&tx.candidates.length){
       tx.candidates.forEach(c=>{
         inner+='<div class="item"><b>找到 UNPAID 候選資料（尚待人工確認）</b><p>候選訂單：<b>'+esc(c.orderId)+'</b>（'+esc(c.orderType)+'）｜成立 '+esc(c.createdAt)+'｜相差 '+c.dayDiff+' 天</p>';
-        if(allowConfirm) inner+='<button class="confirm" data-fp="'+esc(tx.fingerprint)+'" data-order="'+esc(c.orderId)+'">人工確認入帳</button>';
-        else if(!tx.duplicate) inner+='<span class="muted">匯入後可逐筆人工確認</span>';
         inner+='</div>';
       });
     }
@@ -118,27 +114,6 @@ function render(items, allowConfirm){
     if(!unmatched.length){const p=document.createElement('p');p.textContent='目前沒有核對不到的交易。';root.appendChild(p);}
     unmatched.forEach(tx=>renderTransaction(tx,'unmatched'));
   }
-  root.querySelectorAll('button.confirm').forEach(btn=>{
-    btn.addEventListener('click',()=>confirmMatch(btn.dataset.fp,btn.dataset.order,btn));
-  });
-}
-function doImport(){
-  if(!previewData||!rawText)return;
-  if(!confirm('確定將這份 TXT 匯入正式試算表？\n只新增銀行交易及候選紀錄，不會自動改成已付款。'))return;
-  document.getElementById('importBtn').disabled=true;status('正在匯入正式系統……');
-  google.script.run.withSuccessHandler(r=>{
-    status('匯入完成。新增 '+r.imported+' 筆；略過重複 '+r.skipped+' 筆；候選配對 '+r.candidatePairs+' 組；排除支出 '+r.ignoredExpense+' 筆。'+(r.bad.length?'\n未安全辨識行：\n'+r.bad.join('\n'):'')+'\n請確認銀行實際入帳後，再逐筆按下人工確認。');
-    allowManualConfirm=true;render(previewData.transactions,true);
-  }).withFailureHandler(err=>{status('匯入失敗：'+(err.message||err));document.getElementById('importBtn').disabled=false;}).sjbr_importBankTxt(rawText);
-}
-function confirmMatch(fp,id,button){
-  if(!confirm('請再次確認：銀行帳戶已實際收到這筆款項，且此交易確實屬於訂單 '+id+'？\n確認後會將該訂單付款狀態改為 PAID。'))return;
-  button.disabled=true;button.textContent='核帳中……';
-  google.script.run.withSuccessHandler(r=>{
-    button.textContent='已人工確認';status('訂單 '+r.orderId+' 已由管理員人工確認入帳。');
-  }).withFailureHandler(err=>{
-    button.disabled=false;button.textContent='人工確認入帳';status('確認失敗：'+(err.message||err));
-  }).sjbr_confirmBankPayment(fp,id);
 }
 </script>
 </body>
